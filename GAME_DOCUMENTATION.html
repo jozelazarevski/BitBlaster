@@ -1,0 +1,1118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bit Blaster 2.0 - Game Documentation</title>
+<style>
+:root {
+  --bg: #080a14; --bg2: #0e1122; --bg3: #141830;
+  --panel: #161a30; --panel2: #1c2240;
+  --border: #2a3060; --border2: #3a4580;
+  --cyan: #00c8ff; --cyan2: #00e5ff; --cyan-dim: #005a70;
+  --gold: #ffd050; --gold-dim: #806828;
+  --red: #ff4040; --orange: #ff8800; --green: #40ff80;
+  --energy: #0096ff; --kinetic: #ffffc8; --explosive: #ff6400; --elemental: #32ff64;
+  --purple: #c832ff; --pink: #ff80c0;
+  --text: #e8ecf4; --text2: #b0b8cc; --text3: #707890;
+  --font: 'Segoe UI', 'DejaVu Sans', Arial, sans-serif;
+  --mono: 'Consolas', 'DejaVu Sans Mono', 'Courier New', monospace;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { background: var(--bg); color: var(--text); font-family: var(--font); font-size: 15px; line-height: 1.6; }
+a { color: var(--cyan); text-decoration: none; }
+a:hover { color: var(--cyan2); text-decoration: underline; }
+::selection { background: var(--cyan-dim); color: var(--cyan2); }
+
+/* LAYOUT */
+.wrapper { max-width: 1200px; margin: 0 auto; padding: 20px; }
+header { text-align: center; padding: 60px 20px 40px; border-bottom: 2px solid var(--border);
+  background: linear-gradient(180deg, #0c1028 0%, var(--bg) 100%); }
+header h1 { font-size: 48px; font-weight: 800; color: var(--cyan2); letter-spacing: 6px;
+  text-shadow: 0 0 30px #00c8ff60, 0 0 60px #00c8ff20; margin-bottom: 8px; }
+header .sub { font-size: 16px; color: var(--text2); letter-spacing: 2px; }
+header .version { font-size: 13px; color: var(--text3); margin-top: 12px; }
+
+/* NAV / TOC */
+nav { background: var(--bg2); border: 1px solid var(--border); border-radius: 8px;
+  padding: 20px 28px; margin: 30px 0; }
+nav h2 { color: var(--cyan); font-size: 18px; margin-bottom: 12px; letter-spacing: 2px; }
+nav ol { columns: 2; column-gap: 30px; padding-left: 20px; }
+nav li { color: var(--text2); font-size: 14px; padding: 3px 0; break-inside: avoid; }
+nav li a { color: var(--text); }
+nav li a:hover { color: var(--cyan2); }
+
+/* SECTIONS */
+section { margin: 40px 0; padding: 30px; background: var(--panel); border: 1px solid var(--border);
+  border-radius: 8px; border-left: 4px solid var(--cyan); }
+section h2 { font-size: 26px; color: var(--cyan2); letter-spacing: 2px; margin-bottom: 16px;
+  padding-bottom: 8px; border-bottom: 1px solid var(--border); }
+section h3 { font-size: 18px; color: var(--gold); margin: 20px 0 10px; }
+section h4 { font-size: 15px; color: var(--orange); margin: 14px 0 8px; }
+section p { color: var(--text); margin: 8px 0; }
+section ul, section ol { padding-left: 24px; margin: 8px 0; }
+section li { color: var(--text2); margin: 3px 0; }
+section li strong { color: var(--text); }
+
+/* ACCENT BORDERS */
+.sec-kinetic { border-left-color: var(--kinetic); } .sec-kinetic h2 { color: var(--kinetic); }
+.sec-energy { border-left-color: var(--energy); } .sec-energy h2 { color: var(--energy); }
+.sec-explosive { border-left-color: var(--explosive); } .sec-explosive h2 { color: var(--explosive); }
+.sec-elemental { border-left-color: var(--elemental); } .sec-elemental h2 { color: var(--elemental); }
+.sec-gold { border-left-color: var(--gold); } .sec-gold h2 { color: var(--gold); }
+.sec-red { border-left-color: var(--red); } .sec-red h2 { color: var(--red); }
+.sec-purple { border-left-color: var(--purple); } .sec-purple h2 { color: var(--purple); }
+.sec-green { border-left-color: var(--green); } .sec-green h2 { color: var(--green); }
+
+/* TABLES */
+table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 13px; }
+thead th { background: var(--bg3); color: var(--cyan); font-weight: 700; text-align: left;
+  padding: 8px 10px; border-bottom: 2px solid var(--border2); white-space: nowrap; }
+tbody td { padding: 6px 10px; border-bottom: 1px solid var(--border); color: var(--text2); }
+tbody tr:hover { background: var(--panel2); }
+tbody tr:hover td { color: var(--text); }
+td:first-child { color: var(--text); font-weight: 600; }
+.tbl-compact td, .tbl-compact th { padding: 4px 8px; font-size: 12px; }
+
+/* BADGES */
+.badge { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 11px;
+  font-weight: 700; letter-spacing: 1px; margin: 0 2px; }
+.b-kinetic { background: #ffffc840; color: var(--kinetic); border: 1px solid var(--kinetic); }
+.b-energy { background: #0096ff30; color: var(--energy); border: 1px solid var(--energy); }
+.b-explosive { background: #ff640030; color: var(--explosive); border: 1px solid var(--explosive); }
+.b-elemental { background: #32ff6430; color: var(--elemental); border: 1px solid var(--elemental); }
+.b-passive { background: #b0b0b020; color: #c0c0c0; border: 1px solid #808080; }
+.b-shielded { background: #0096ff20; color: #60c0ff; border: 1px solid #4090c0; }
+.b-armored { background: #ff800020; color: #ffaa40; border: 1px solid #c08030; }
+.b-swarm { background: #80ff0020; color: #a0ff40; border: 1px solid #60a020; }
+.b-unarmored { background: #ffffff10; color: #c0c0c0; border: 1px solid #606060; }
+
+/* CODE */
+code { background: var(--bg3); color: var(--cyan); padding: 2px 6px; border-radius: 3px;
+  font-family: var(--mono); font-size: 13px; }
+pre { background: var(--bg); border: 1px solid var(--border); border-radius: 6px;
+  padding: 14px 18px; overflow-x: auto; font-family: var(--mono); font-size: 13px; color: var(--text2); margin: 10px 0; }
+
+/* MATRIX TABLE */
+.matrix td, .matrix th { text-align: center; padding: 8px 12px; }
+.matrix .immune { color: #ff4040; font-weight: 700; }
+.matrix .weak { color: #ffdd00; font-weight: 700; }
+.matrix .normal { color: var(--text3); }
+.matrix .super { color: #40ff80; font-weight: 700; }
+
+/* STAT CARDS */
+.stat-row { display: flex; gap: 12px; flex-wrap: wrap; margin: 12px 0; }
+.stat-card { flex: 1 1 200px; background: var(--bg2); border: 1px solid var(--border);
+  border-radius: 6px; padding: 12px 16px; }
+.stat-card .label { font-size: 11px; color: var(--text3); text-transform: uppercase; letter-spacing: 1px; }
+.stat-card .value { font-size: 22px; font-weight: 700; color: var(--cyan); margin-top: 4px; }
+
+/* IMPROVEMENTS */
+.improvement { background: var(--bg2); border: 1px solid var(--border); border-radius: 6px;
+  padding: 16px 20px; margin: 12px 0; }
+.improvement h4 { margin: 0 0 8px; color: var(--cyan); }
+.improvement .priority { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 3px; margin-left: 8px; }
+.priority-high { background: #ff404040; color: var(--red); border: 1px solid var(--red); }
+.priority-medium { background: #ff880040; color: var(--orange); border: 1px solid var(--orange); }
+.priority-low { background: #40ff8040; color: var(--green); border: 1px solid var(--green); }
+
+/* RESPONSIVE */
+@media (max-width: 768px) {
+  nav ol { columns: 1; }
+  header h1 { font-size: 32px; letter-spacing: 3px; }
+  section { padding: 16px; }
+  .stat-row { flex-direction: column; }
+  table { font-size: 12px; }
+}
+
+/* SCROLLBAR */
+::-webkit-scrollbar { width: 8px; }
+::-webkit-scrollbar-track { background: var(--bg); }
+::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 4px; }
+::-webkit-scrollbar-thumb:hover { background: var(--cyan-dim); }
+
+/* RESEARCH LAB SECTION */
+.lab-cats { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0; }
+.lab-cat { padding: 4px 10px; border-radius: 4px; font-size: 12px; font-weight: 600; }
+.tier-badge { display: inline-block; width: 28px; text-align: center; padding: 1px 0;
+  border-radius: 3px; font-size: 11px; font-weight: 700; margin-right: 4px; }
+.t1 { background: #b4dcb4; color: #000; } .t2 { background: #64c8ff; color: #000; }
+.t3 { background: #ffb432; color: #000; } .t4 { background: #ff50ff; color: #000; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>BIT BLASTER 2.0</h1>
+  <div class="sub">COMPLETE GAME DOCUMENTATION</div>
+  <div class="version">Generated from source code analysis &mdash; March 2026</div>
+</header>
+
+<div class="wrapper">
+
+<nav>
+<h2>TABLE OF CONTENTS</h2>
+<ol>
+<li><a href="#overview">Overview</a></li>
+<li><a href="#technical">Technical Foundation</a></li>
+<li><a href="#states">Game States &amp; Navigation</a></li>
+<li><a href="#controls">Player Ship &amp; Controls</a></li>
+<li><a href="#chassis">Chassis System (17 Ships)</a></li>
+<li><a href="#weapons">Weapon System (39 Weapons)</a></li>
+<li><a href="#evolution">Weapon Evolution (MK2)</a></li>
+<li><a href="#damage">Damage Type &amp; Resistance Matrix</a></li>
+<li><a href="#copilots">Co-Pilot System</a></li>
+<li><a href="#drones">Drone System</a></li>
+<li><a href="#enemies">Enemy Roster (50 Types)</a></li>
+<li><a href="#bosses">Boss Encounters (15 Bosses)</a></li>
+<li><a href="#waves">Wave System &amp; Progression</a></li>
+<li><a href="#objectives">Objectives &amp; FOMO System</a></li>
+<li><a href="#exploration">Exploration Phase</a></li>
+<li><a href="#shop">Permanent Upgrades (Shop)</a></li>
+<li><a href="#lab">Research Lab (300 Elements)</a></li>
+<li><a href="#synergies">Legacy Synergies &amp; Blueprints</a></li>
+<li><a href="#workshop">Celestial Materials &amp; Workshop</a></li>
+<li><a href="#devices">Device System</a></li>
+<li><a href="#campaign">Campaign Mode</a></li>
+<li><a href="#scoring">Scoring &amp; Combo System</a></li>
+<li><a href="#difficulty">Difficulty Settings</a></li>
+<li><a href="#save">Save System &amp; Persistence</a></li>
+<li><a href="#visual">Visual Design</a></li>
+<li><a href="#improvements">Proposed Improvements</a></li>
+</ol>
+</nav>
+
+<!-- ================================================================ -->
+<section id="overview">
+<h2>OVERVIEW</h2>
+<p>Bit Blaster 2.0 is a top-down space shooter built in Python with pygame. The player pilots customizable ships through 200 waves of increasingly difficult enemies, bosses, and exploration events. Deep progression systems span 17 chassis, 39 weapons, 300 research items, 13 workshop devices, 4 co-pilots, upgradeable drones, and 4 structured campaigns.</p>
+
+<div class="stat-row">
+  <div class="stat-card"><div class="label">Chassis</div><div class="value">17</div></div>
+  <div class="stat-card"><div class="label">Weapons</div><div class="value">39</div></div>
+  <div class="stat-card"><div class="label">Research Items</div><div class="value">300</div></div>
+  <div class="stat-card"><div class="label">Enemy Types</div><div class="value">50</div></div>
+  <div class="stat-card"><div class="label">Bosses</div><div class="value">15</div></div>
+</div>
+
+<p><strong>Core loop:</strong> Prepare (menus) &rarr; Fight (combat waves) &rarr; Explore (exploration events) &rarr; Upgrade (spend resources) &rarr; Repeat.</p>
+<p><strong>Victory condition:</strong> Survive all 200 waves.</p>
+</section>
+
+<!-- ================================================================ -->
+<section id="technical" class="sec-energy">
+<h2>TECHNICAL FOUNDATION</h2>
+<table>
+<thead><tr><th>Property</th><th>Value</th></tr></thead>
+<tbody>
+<tr><td>Engine</td><td>pygame (Python)</td></tr>
+<tr><td>Internal Resolution</td><td>1920 x 1080</td></tr>
+<tr><td>Frame Rate</td><td>60 FPS</td></tr>
+<tr><td>Window</td><td>Auto-scales to fit display (96% width, 92% height), supports fullscreen (F11)</td></tr>
+<tr><td>Web Support</td><td>Emscripten via <code>asyncio</code> game loop, localStorage saves</td></tr>
+<tr><td>Save File</td><td><code>bit_blaster_save.json</code> (local) or <code>localStorage</code> (web)</td></tr>
+<tr><td>Sprite System</td><td>Procedural 64x64 pixel art with optional blueprint PNG override</td></tr>
+<tr><td>Font</td><td>DejaVu Sans Mono Bold, dynamically scaled, cached</td></tr>
+<tr><td>UI</td><td>Sci-fi panel system with rounded corners, vignette overlay, proportional layout</td></tr>
+</tbody>
+</table>
+<p>The game renders to an internal 1920x1080 surface, then smooth-scales down to the actual window size. Fonts are scaled up proportionally so text remains readable at any resolution.</p>
+</section>
+
+<!-- ================================================================ -->
+<section id="states">
+<h2>GAME STATES &amp; NAVIGATION</h2>
+<p>The game uses a state machine with fade transitions between screens.</p>
+<table>
+<thead><tr><th>State</th><th>Key</th><th>Purpose</th></tr></thead>
+<tbody>
+<tr><td>MENU</td><td>&mdash;</td><td>Main hub. Shows resources, chassis, copilot, checkpoint.</td></tr>
+<tr><td>DIFFICULTY</td><td>D</td><td>Select difficulty (Recon / Strike / Overkill) and game mode</td></tr>
+<tr><td>SHOP</td><td>S</td><td>Permanent stat upgrades (credits)</td></tr>
+<tr><td>GARAGE</td><td>G</td><td>Chassis selection, chassis leveling, mod/device equip</td></tr>
+<tr><td>LOADOUT</td><td>L</td><td>Weapon loadout editor (equip 3 weapons)</td></tr>
+<tr><td>ARMORY</td><td>A</td><td>Buy, upgrade, and evolve weapons</td></tr>
+<tr><td>LAB</td><td>R</td><td>Research lab &mdash; 300 research elements (scraps + data cores)</td></tr>
+<tr><td>COPILOTS</td><td>C</td><td>Recruit and assign co-pilots</td></tr>
+<tr><td>WORKSHOP</td><td>W</td><td>Craft devices/weapons from celestial materials</td></tr>
+<tr><td>LIBRARY</td><td>I</td><td>Enemy/mechanic encyclopedia</td></tr>
+<tr><td>CAMPAIGN</td><td>M</td><td>Structured mission sets</td></tr>
+<tr><td>ROADMAP</td><td>P</td><td>Visual progression overview</td></tr>
+<tr><td>PLAYING</td><td>ENTER</td><td>Active gameplay</td></tr>
+<tr><td>GAME_OVER</td><td>&mdash;</td><td>Death summary with tips</td></tr>
+<tr><td>VICTORY</td><td>&mdash;</td><td>Win screen (wave 200 cleared)</td></tr>
+<tr><td>QUIT</td><td>ESC</td><td>Exit confirmation</td></tr>
+</tbody>
+</table>
+</section>
+
+<!-- ================================================================ -->
+<section id="controls">
+<h2>PLAYER SHIP &amp; CONTROLS</h2>
+<p>Top-down perspective. Movement uses WASD or arrow keys. The ship can dash (dodge roll with invincibility frames) and fire weapons mapped to different slots.</p>
+<h3>Base Stats (before upgrades)</h3>
+<div class="stat-row">
+  <div class="stat-card"><div class="label">HP</div><div class="value" style="color:var(--red)">5</div></div>
+  <div class="stat-card"><div class="label">Speed</div><div class="value" style="color:var(--green)">5.0</div></div>
+  <div class="stat-card"><div class="label">Dash CD</div><div class="value" style="color:var(--purple)">2.0s</div></div>
+  <div class="stat-card"><div class="label">Max Ammo</div><div class="value" style="color:var(--gold)">100</div></div>
+</div>
+<p>Stats modified by: chassis bonuses, permanent shop upgrades, equipped devices, synergies, and difficulty.</p>
+</section>
+
+<!-- ================================================================ -->
+<section id="chassis" class="sec-gold">
+<h2>CHASSIS SYSTEM (17 SHIPS)</h2>
+<p>Each chassis has unique stat modifiers, a signature infinite-ammo weapon (slot 0), a unique ultimate ability, and a level 5 perk. Ships unlock via purchase (credits) or boss kills.</p>
+
+<table>
+<thead><tr><th>Chassis</th><th>HP</th><th>Speed</th><th>Dash</th><th>Ultimate</th><th>Cost</th><th>Unlock</th></tr></thead>
+<tbody>
+<tr><td>Standard</td><td>+0</td><td>+0</td><td>+0</td><td>Chronos Sphere (freeze time)</td><td>Free</td><td>Default</td></tr>
+<tr><td>Tank</td><td>+2</td><td>-1.5</td><td>-40</td><td>Aegis Core (invincibility)</td><td>2500</td><td>Purchase</td></tr>
+<tr><td>Ninja</td><td>-1</td><td>+2.0</td><td>+40</td><td>Death Blossom (360 attack)</td><td>2500</td><td>Purchase</td></tr>
+<tr><td>Vampire</td><td>-1</td><td>+0.5</td><td>+0</td><td>Blood Nova (drain all enemies)</td><td>3500</td><td>Purchase</td></tr>
+<tr><td>Berserker</td><td>+1</td><td>+1.0</td><td>+20</td><td>Rage Mode (3x damage, 8s)</td><td>4000</td><td>Kill Sentinel</td></tr>
+<tr><td>Sentinel</td><td>+3</td><td>-2.0</td><td>-60</td><td>Fortress (reflect damage)</td><td>4500</td><td>Purchase</td></tr>
+<tr><td>Wraith</td><td>-2</td><td>+3.0</td><td>+60</td><td>Phase Shift (5s intangible)</td><td>5000</td><td>Kill Ironclad</td></tr>
+<tr><td>Drone Commander</td><td>+0</td><td>-0.5</td><td>-10</td><td>Swarm Strike (deploy 8 drones)</td><td>6000</td><td>Kill Wraith Queen</td></tr>
+<tr><td>Titan</td><td>+5</td><td>-3.0</td><td>-80</td><td>Orbital Cannon (devastate field)</td><td>8000</td><td>Kill Hive Mind</td></tr>
+<tr><td>Phantom</td><td>-2</td><td>+2.5</td><td>+50</td><td>Void Rift (damage vortex)</td><td>5500</td><td>Purchase</td></tr>
+<tr><td>Harbinger</td><td>+2</td><td>-0.5</td><td>-20</td><td>Doomsday Pulse (incinerate field)</td><td>6500</td><td>Purchase</td></tr>
+<tr><td>Corsair</td><td>+0</td><td>+1.5</td><td>+30</td><td>Plunder Storm (rain ordnance)</td><td>4500</td><td>Campaign</td></tr>
+<tr><td>Valkyrie</td><td>+1</td><td>+1.0</td><td>+10</td><td>Divine Shield (6s block all)</td><td>5000</td><td>Purchase</td></tr>
+<tr><td>Scorpion</td><td>-1</td><td>+1.5</td><td>+20</td><td>Venom Burst (detonate poison)</td><td>4000</td><td>Purchase</td></tr>
+<tr><td>Colossus</td><td>+4</td><td>-2.5</td><td>-70</td><td>Meteor Strike (orbital rocks)</td><td>7000</td><td>Purchase</td></tr>
+<tr><td>Specter</td><td>-1</td><td>+2.0</td><td>+40</td><td>Mirror Image (3 decoys)</td><td>5500</td><td>Campaign</td></tr>
+<tr><td>Juggernaut</td><td>+3</td><td>-1.0</td><td>-30</td><td>Unstoppable (8s infinite ram)</td><td>7500</td><td>Campaign</td></tr>
+</tbody>
+</table>
+
+<h3>Chassis Leveling (1&ndash;5)</h3>
+<p>Each chassis can be upgraded using scraps, data cores, celestial materials, and lost elements.</p>
+<table class="tbl-compact">
+<thead><tr><th>Level</th><th>Scraps</th><th>Materials</th><th>Cores</th><th>Elements</th></tr></thead>
+<tbody>
+<tr><td>2</td><td>500</td><td>3</td><td>0</td><td>0</td></tr>
+<tr><td>3</td><td>1200</td><td>5</td><td>2</td><td>0</td></tr>
+<tr><td>4</td><td>2500</td><td>8</td><td>5</td><td>2</td></tr>
+<tr><td>5</td><td>5000</td><td>12</td><td>8</td><td>5</td></tr>
+</tbody>
+</table>
+
+<h3>Level 5 Perks</h3>
+<ul>
+<li><strong>Standard &mdash; Versatile:</strong> No weapon type restriction</li>
+<li><strong>Tank &mdash; Reinforced:</strong> Devices +50% effectiveness</li>
+<li><strong>Ninja &mdash; Shadow Strike:</strong> First hit after dash deals 3x damage</li>
+<li><strong>Vampire &mdash; Blood Pact:</strong> Copilots gain lifesteal (1 HP / 20 kills)</li>
+<li><strong>Berserker &mdash; Fury Cascade:</strong> Kills during Rage Mode extend it +0.5s</li>
+<li><strong>Sentinel &mdash; Bastion:</strong> Auto-regen 1 shield every 20s</li>
+<li><strong>Wraith &mdash; Phase Walk:</strong> Phase Shift also cloaks for 3s</li>
+<li><strong>Drone Commander &mdash; Hive Mind:</strong> Drones inherit all synergy effects</li>
+<li><strong>Titan &mdash; Siege Engine:</strong> Orbital Cannon hits every enemy on screen</li>
+<li><strong>Phantom &mdash; Void Walker:</strong> Void Rift pulls enemies before detonating</li>
+<li><strong>Harbinger &mdash; Inferno Aura:</strong> Burn radius doubled, enemies ignite on contact</li>
+<li><strong>Corsair &mdash; Black Market:</strong> Plundered loot 2x credits, ammo drops refill all</li>
+<li><strong>Valkyrie &mdash; Second Wind:</strong> Auto-revive grants 3s invincibility + full ammo</li>
+<li><strong>Scorpion &mdash; Neurotoxin:</strong> Poison stacks slow 50%, Venom Burst chains</li>
+<li><strong>Colossus &mdash; Ablative Plating:</strong> -50% damage below 30% HP, Meteor Strike radius doubled</li>
+<li><strong>Specter &mdash; Ghost Protocol:</strong> Mirror Images last 2x longer, deal 50% weapon damage</li>
+<li><strong>Juggernaut &mdash; Battering Ram:</strong> Ram damage 3x, Unstoppable reflects projectiles</li>
+</ul>
+</section>
+
+<!-- ================================================================ -->
+<section id="weapons" class="sec-kinetic">
+<h2>WEAPON SYSTEM (39 WEAPONS)</h2>
+
+<h3>Chassis Weapons (17 total, IDs 1&ndash;9 + 24&ndash;31)</h3>
+<p>Each chassis has a unique infinite-ammo weapon auto-equipped in slot 0.</p>
+<table class="tbl-compact">
+<thead><tr><th>ID</th><th>Name</th><th>Chassis</th><th>Type</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>Pulse Blaster</td><td>Standard</td><td><span class="badge b-energy">ENERGY</span></td><td>Balanced repeater</td></tr>
+<tr><td>2</td><td>Heavy Cannon</td><td>Tank</td><td><span class="badge b-explosive">EXPLOSIVE</span></td><td>Siege-grade shells</td></tr>
+<tr><td>3</td><td>Twin Needles</td><td>Ninja</td><td><span class="badge b-kinetic">KINETIC</span></td><td>Dual hypersonic flechettes</td></tr>
+<tr><td>4</td><td>Soul Siphon</td><td>Vampire</td><td><span class="badge b-elemental">ELEMENTAL</span></td><td>Rips life from targets</td></tr>
+<tr><td>5</td><td>Fury Chain</td><td>Berserker</td><td><span class="badge b-kinetic">KINETIC</span></td><td>Fire rate surges as HP drops</td></tr>
+<tr><td>6</td><td>Guardian Ray</td><td>Sentinel</td><td><span class="badge b-energy">ENERGY</span></td><td>Focused stream melts shields</td></tr>
+<tr><td>7</td><td>Phase Bolt</td><td>Wraith</td><td><span class="badge b-energy">ENERGY</span></td><td>Pierces multiple targets</td></tr>
+<tr><td>8</td><td>Command Pulse</td><td>Drone Cmdr</td><td><span class="badge b-energy">ENERGY</span></td><td>AI-guided auto-lock seekers</td></tr>
+<tr><td>9</td><td>Siege Mortar</td><td>Titan</td><td><span class="badge b-explosive">EXPLOSIVE</span></td><td>Orbital bombardment</td></tr>
+<tr><td>24</td><td>Void Fang</td><td>Phantom</td><td><span class="badge b-energy">ENERGY</span></td><td>Shadow blade, bonus stealth dmg</td></tr>
+<tr><td>25</td><td>Hellfire Lance</td><td>Harbinger</td><td><span class="badge b-explosive">EXPLOSIVE</span></td><td>Ignites targets, 3s burn</td></tr>
+<tr><td>26</td><td>Loot Blaster</td><td>Corsair</td><td><span class="badge b-kinetic">KINETIC</span></td><td>Shakes credits/ammo from targets</td></tr>
+<tr><td>27</td><td>Holy Lance</td><td>Valkyrie</td><td><span class="badge b-energy">ENERGY</span></td><td>Bonus to targets below 50% HP</td></tr>
+<tr><td>28</td><td>Venom Spike</td><td>Scorpion</td><td><span class="badge b-elemental">ELEMENTAL</span></td><td>Stacking poison, 5 stacks = boom</td></tr>
+<tr><td>29</td><td>Siege Breaker</td><td>Colossus</td><td><span class="badge b-explosive">EXPLOSIVE</span></td><td>Twin-barrel, massive damage</td></tr>
+<tr><td>30</td><td>Glitch Shot</td><td>Specter</td><td><span class="badge b-energy">ENERGY</span></td><td>Scrambles enemy AI</td></tr>
+<tr><td>31</td><td>Ram Driver</td><td>Juggernaut</td><td><span class="badge b-kinetic">KINETIC</span></td><td>Close range pile driver, 3x point-blank</td></tr>
+</tbody>
+</table>
+
+<h3>Shared Weapons (22 total, IDs 10&ndash;23 + 32&ndash;39)</h3>
+<p>Players select up to 3 shared weapons for their loadout (limited ammo, refilled via pickups).</p>
+<table class="tbl-compact">
+<thead><tr><th>ID</th><th>Name</th><th>Type</th><th>Tier</th><th>Cost</th><th>Key Mechanic</th></tr></thead>
+<tbody>
+<tr><td>10</td><td>Railgun</td><td><span class="badge b-kinetic">KIN</span></td><td>3</td><td>2000</td><td>4x damage, penetrates everything</td></tr>
+<tr><td>11</td><td>Shotgun</td><td><span class="badge b-kinetic">KIN</span></td><td>1</td><td>600</td><td>7 pellets, point-blank devastation</td></tr>
+<tr><td>12</td><td>Tesla Coil</td><td><span class="badge b-energy">ENR</span></td><td>3</td><td>2800</td><td>Arcs to 4 enemies</td></tr>
+<tr><td>13</td><td>Phase Laser</td><td><span class="badge b-energy">ENR</span></td><td>3</td><td>2500</td><td>Continuous beam, highest sustained DPS</td></tr>
+<tr><td>14</td><td>Missile Pod</td><td><span class="badge b-explosive">EXP</span></td><td>2</td><td>1500</td><td>Triple homing missiles</td></tr>
+<tr><td>15</td><td>Nuke</td><td><span class="badge b-explosive">EXP</span></td><td>3</td><td>5000</td><td>20x damage, 300px blast</td></tr>
+<tr><td>16</td><td>Cryo-Caster</td><td><span class="badge b-elemental">ELE</span></td><td>1</td><td>800</td><td>Flash-freeze, pierces through</td></tr>
+<tr><td>17</td><td>Nanite Swarm</td><td><span class="badge b-elemental">ELE</span></td><td>3</td><td>2800</td><td>Grows with kills, snowball effect</td></tr>
+<tr><td>18</td><td>Acid Pool</td><td><span class="badge b-elemental">ELE</span></td><td>2</td><td>1200</td><td>3s dissolving zone on impact</td></tr>
+<tr><td>19</td><td>Flak Cannon</td><td><span class="badge b-explosive">EXP</span></td><td>1</td><td>500</td><td>3-round burst, rapid reload</td></tr>
+<tr><td>20</td><td>Plasma Caster</td><td><span class="badge b-energy">ENR</span></td><td>2</td><td>1400</td><td>Ricochet off walls 3 times</td></tr>
+<tr><td>21</td><td>Ricochet Disc</td><td><span class="badge b-kinetic">KIN</span></td><td>2</td><td>1000</td><td>Bounces between 5 enemies</td></tr>
+<tr><td>22</td><td>Ion Disruptor</td><td><span class="badge b-energy">ENR</span></td><td>1</td><td>600</td><td>EMP slows 50% for 3s</td></tr>
+<tr><td>23</td><td>Gravity Bomb</td><td><span class="badge b-explosive">EXP</span></td><td>2</td><td>1800</td><td>Singularity pulls enemies, detonates</td></tr>
+<tr><td>32</td><td>Plasma Cutter</td><td><span class="badge b-energy">ENR</span></td><td>2</td><td>1600</td><td>Close-range plasma blade</td></tr>
+<tr><td>33</td><td>Ion Cannon</td><td><span class="badge b-energy">ENR</span></td><td>3</td><td>3200</td><td>Charge-release devastation</td></tr>
+<tr><td>34</td><td>Cluster Bomb</td><td><span class="badge b-explosive">EXP</span></td><td>2</td><td>2000</td><td>Splits into 5 sub-munitions</td></tr>
+<tr><td>35</td><td>Napalm Launcher</td><td><span class="badge b-explosive">EXP</span></td><td>2</td><td>1800</td><td>Burning pools, area denial</td></tr>
+<tr><td>36</td><td>Frost Ray</td><td><span class="badge b-elemental">ELE</span></td><td>2</td><td>1400</td><td>Cryo beam, frozen = 2x crit</td></tr>
+<tr><td>37</td><td>Lightning Chain</td><td><span class="badge b-elemental">ELE</span></td><td>3</td><td>3000</td><td>Arcs to 8 enemies</td></tr>
+<tr><td>38</td><td>Gatling Turret</td><td><span class="badge b-kinetic">KIN</span></td><td>2</td><td>1500</td><td>Deployable auto-turret, 10s</td></tr>
+<tr><td>39</td><td>Asteroid Drill</td><td><span class="badge b-kinetic">KIN</span></td><td>1</td><td>700</td><td>3x asteroid damage, bonus materials</td></tr>
+</tbody>
+</table>
+
+<h3>Weapon Upgrading</h3>
+<ul>
+<li>Max level: 5 (each level &asymp; +15% damage)</li>
+<li>Upgrade cost: 300 credits per level</li>
+<li>At max level: eligible for MK2 evolution</li>
+</ul>
+</section>
+
+<!-- ================================================================ -->
+<section id="evolution" class="sec-purple">
+<h2>WEAPON EVOLUTION (MK2)</h2>
+<p>Weapons at max level can be evolved for 2000 credits. Evolution is permanent and grants +50% damage plus a unique perk.</p>
+<table class="tbl-compact">
+<thead><tr><th>Weapon</th><th>MK2 Perk</th></tr></thead>
+<tbody>
+<tr><td>Railgun</td><td>Ignores 50% resistance</td></tr>
+<tr><td>Shotgun</td><td>Pellets stun 0.5s</td></tr>
+<tr><td>Tesla Coil</td><td>Chains to 6 targets</td></tr>
+<tr><td>Phase Laser</td><td>Beam width doubled</td></tr>
+<tr><td>Missile Pod</td><td>5 missiles per volley</td></tr>
+<tr><td>Nuke</td><td>400px blast radius</td></tr>
+<tr><td>Cryo-Caster</td><td>Freeze duration doubled</td></tr>
+<tr><td>Nanite Swarm</td><td>Starts with 2 clouds</td></tr>
+<tr><td>Acid Pool</td><td>Pool size +50%</td></tr>
+<tr><td>Flak Cannon</td><td>5-round burst</td></tr>
+<tr><td>Plasma Caster</td><td>5 bounces</td></tr>
+<tr><td>Ricochet Disc</td><td>8 bounces</td></tr>
+<tr><td>Ion Disruptor</td><td>2s full stun</td></tr>
+<tr><td>Gravity Bomb</td><td>Pull radius +50%</td></tr>
+<tr><td>Plasma Cutter</td><td>Range doubled</td></tr>
+<tr><td>Ion Cannon</td><td>Charges 50% faster</td></tr>
+<tr><td>Cluster Bomb</td><td>8 sub-munitions</td></tr>
+<tr><td>Napalm</td><td>Pools last 2x longer</td></tr>
+<tr><td>Frost Ray</td><td>Instant freeze</td></tr>
+<tr><td>Lightning Chain</td><td>Chains to 12 targets</td></tr>
+<tr><td>Gatling Turret</td><td>Lasts 20s</td></tr>
+<tr><td>Asteroid Drill</td><td>5x asteroid damage, guaranteed rare drops</td></tr>
+</tbody>
+</table>
+</section>
+
+<!-- ================================================================ -->
+<section id="damage" class="sec-red">
+<h2>DAMAGE TYPE &amp; RESISTANCE MATRIX</h2>
+<p>Every weapon belongs to one of four damage types. Every enemy has an armor class. The matrix determines damage multipliers:</p>
+<table class="matrix">
+<thead><tr><th></th><th><span class="badge b-kinetic">KINETIC</span></th><th><span class="badge b-energy">ENERGY</span></th><th><span class="badge b-explosive">EXPLOSIVE</span></th><th><span class="badge b-elemental">ELEMENTAL</span></th></tr></thead>
+<tbody>
+<tr><td><span class="badge b-unarmored">UNARMORED</span></td><td class="normal">1.0x</td><td class="normal">1.0x</td><td class="normal">1.0x</td><td class="normal">1.0x</td></tr>
+<tr><td><span class="badge b-shielded">SHIELDED</span></td><td class="immune">0.25x</td><td class="weak">2.0x</td><td class="immune">0.25x</td><td class="super">1.5x</td></tr>
+<tr><td><span class="badge b-armored">ARMORED</span></td><td class="immune">0.25x</td><td class="immune">0.25x</td><td class="weak">2.0x</td><td class="super">1.5x</td></tr>
+<tr><td><span class="badge b-swarm">SWARM</span></td><td class="super">1.5x</td><td class="normal">0.5x</td><td class="weak">2.0x</td><td class="normal">0.5x</td></tr>
+</tbody>
+</table>
+<ul>
+<li>Values below 0.5x display <strong style="color:#888">"IMMUNE"</strong> in gray floating text</li>
+<li>Values of 1.5x+ display <strong style="color:#ffdd00">"WEAK!"</strong> in yellow floating text</li>
+<li>Players must diversify loadouts across damage types to handle mixed waves</li>
+</ul>
+</section>
+
+<!-- ================================================================ -->
+<section id="copilots">
+<h2>CO-PILOT SYSTEM</h2>
+<table>
+<thead><tr><th>Co-Pilot</th><th>Role</th><th>Cost</th><th>Ability</th></tr></thead>
+<tbody>
+<tr><td>None</td><td>Solo</td><td>Free</td><td>No companion</td></tr>
+<tr><td>Vex</td><td>DPS</td><td>1000</td><td>Auto-targets highest HP enemy every 2s with chain lightning (4 dmg)</td></tr>
+<tr><td>Mira</td><td>Support</td><td>1000</td><td>Doubles all scrap drops</td></tr>
+<tr><td>Jax</td><td>Defense</td><td>1200</td><td>Frontal bullet-deletion field (110px radius, every 10s)</td></tr>
+<tr><td>Kael</td><td>Hunter</td><td>1500</td><td>Bosses take +50% damage, rotating boss reticle overlay</td></tr>
+</tbody>
+</table>
+<p>Chassis at level 5 with 2 copilot slots can equip two different co-pilots simultaneously. Co-pilots visually orbit the player ship with exhaust trails.</p>
+</section>
+
+<!-- ================================================================ -->
+<section id="drones" class="sec-green">
+<h2>DRONE SYSTEM</h2>
+<table>
+<thead><tr><th>Level</th><th>Drones</th><th>Damage</th><th>Range</th><th>Fire Rate</th><th>Cost</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>1</td><td>0.4</td><td>300px</td><td>35 frames</td><td>Free</td></tr>
+<tr><td>2</td><td>1</td><td>0.6</td><td>350px</td><td>28 frames</td><td>1000</td></tr>
+<tr><td>3</td><td>2</td><td>0.8</td><td>400px</td><td>22 frames</td><td>2500</td></tr>
+<tr><td>4</td><td>2</td><td>1.0</td><td>500px</td><td>18 frames</td><td>5000</td></tr>
+<tr><td>5</td><td>3</td><td>1.2</td><td>600px</td><td>15 frames</td><td>8000</td></tr>
+</tbody>
+</table>
+<p>Drone Commander chassis gets bonus drones: +1 at Lv1&ndash;2 (1.25x dmg), +2 at Lv3&ndash;4 (1.5x dmg), +3 at Lv5 (1.75x dmg).</p>
+</section>
+
+<!-- ================================================================ -->
+<section id="enemies" class="sec-explosive">
+<h2>ENEMY ROSTER (50 TYPES)</h2>
+<p>Enemies are organized into 5 tiers, progressively unlocked by wave number.</p>
+
+<h3>Behavior Archetypes</h3>
+<table class="tbl-compact">
+<thead><tr><th>Behavior</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td>Rush</td><td>Charges straight at player, some wobble</td></tr>
+<tr><td>Strafe</td><td>Approach, strafe sideways shooting, retreat cycle</td></tr>
+<tr><td>Snipe</td><td>Maintains distance, long-range precision shots</td></tr>
+<tr><td>Orbit</td><td>Circles player at preferred distance, shoots periodically</td></tr>
+<tr><td>Teleport</td><td>Blinks around the arena, shoots after teleporting</td></tr>
+<tr><td>Swarm</td><td>Tiny fast units in large packs, wobbling approach</td></tr>
+<tr><td>Bomb</td><td>Slow approach, explodes on proximity or death</td></tr>
+<tr><td>Tank</td><td>Orbits slowly, deliberate movement, spread shots</td></tr>
+</tbody>
+</table>
+
+<h3>Tier 1 (Waves 1&ndash;5) &mdash; 10 Types</h3>
+<table class="tbl-compact">
+<thead><tr><th>Enemy</th><th>Behavior</th><th>HP</th><th>Armor</th><th>Key Trait</th></tr></thead>
+<tbody>
+<tr><td>Scout</td><td>Rush</td><td>1</td><td><span class="badge b-unarmored">UNA</span></td><td>Fastest rusher</td></tr>
+<tr><td>Drone</td><td>Strafe</td><td>2</td><td><span class="badge b-unarmored">UNA</span></td><td>Basic fighter</td></tr>
+<tr><td>Interceptor</td><td>Strafe</td><td>2</td><td><span class="badge b-unarmored">UNA</span></td><td>Flanks from sides</td></tr>
+<tr><td>Sentry</td><td>Snipe</td><td>1</td><td><span class="badge b-unarmored">UNA</span></td><td>Long range</td></tr>
+<tr><td>Swarm Drone</td><td>Swarm</td><td>1</td><td><span class="badge b-unarmored">UNA</span></td><td>Spawns in packs of 4</td></tr>
+<tr><td>Bomber</td><td>Bomb</td><td>3</td><td><span class="badge b-unarmored">UNA</span></td><td>Explodes on death (80px)</td></tr>
+<tr><td>Seeker</td><td>Rush</td><td>1</td><td><span class="badge b-unarmored">UNA</span></td><td>Homing suicide unit</td></tr>
+<tr><td>Grunt</td><td>Orbit</td><td>4</td><td><span class="badge b-unarmored">UNA</span></td><td>Tough soldier</td></tr>
+<tr><td>Probe</td><td>Swarm</td><td>1</td><td><span class="badge b-unarmored">UNA</span></td><td>Drops data on death</td></tr>
+<tr><td>Raider</td><td>Strafe</td><td>3</td><td><span class="badge b-unarmored">UNA</span></td><td>Aggressive fast strafes</td></tr>
+</tbody>
+</table>
+
+<h3>Tier 2 (Waves 6&ndash;10) &mdash; 10 Types</h3>
+<table class="tbl-compact">
+<thead><tr><th>Enemy</th><th>Behavior</th><th>HP</th><th>Armor</th><th>Key Trait</th></tr></thead>
+<tbody>
+<tr><td>Shield Bearer</td><td>Orbit</td><td>6</td><td><span class="badge b-shielded">SHD</span></td><td>Requires energy weapons</td></tr>
+<tr><td>Phantom</td><td>Teleport</td><td>3</td><td><span class="badge b-shielded">SHD</span></td><td>Fires after blinking</td></tr>
+<tr><td>Heavy Drone</td><td>Strafe</td><td>5</td><td><span class="badge b-unarmored">UNA</span></td><td>Burst fire</td></tr>
+<tr><td>Cloaker</td><td>Teleport</td><td>2</td><td><span class="badge b-unarmored">UNA</span></td><td>Invisible until close</td></tr>
+<tr><td>Enforcer</td><td>Orbit</td><td>8</td><td><span class="badge b-unarmored">UNA</span></td><td>Slow but hits hard</td></tr>
+<tr><td>Swarm Alpha</td><td>Swarm</td><td>2</td><td><span class="badge b-swarm">SWM</span></td><td>Fast pack unit</td></tr>
+<tr><td>Sniper</td><td>Snipe</td><td>2</td><td><span class="badge b-unarmored">UNA</span></td><td>Precision shots</td></tr>
+<tr><td>Charger</td><td>Rush</td><td>6</td><td><span class="badge b-unarmored">UNA</span></td><td>Bull rush, high HP</td></tr>
+<tr><td>Pulse Mine</td><td>Bomb</td><td>2</td><td><span class="badge b-shielded">SHD</span></td><td>EMP on death</td></tr>
+<tr><td>Marauder</td><td>Strafe</td><td>5</td><td><span class="badge b-unarmored">UNA</span></td><td>Steals credits on hit</td></tr>
+</tbody>
+</table>
+
+<h3>Tier 3 (Waves 11&ndash;15) &mdash; 10 Types</h3>
+<table class="tbl-compact">
+<thead><tr><th>Enemy</th><th>Behavior</th><th>HP</th><th>Armor</th><th>Key Trait</th></tr></thead>
+<tbody>
+<tr><td>Juggernaut</td><td>Tank</td><td>20</td><td><span class="badge b-armored">ARM</span></td><td>Massive brute, tri-shot</td></tr>
+<tr><td>Aegis</td><td>Tank</td><td>15</td><td><span class="badge b-shielded">SHD</span></td><td>Shield tank</td></tr>
+<tr><td>Wraith</td><td>Teleport</td><td>4</td><td><span class="badge b-shielded">SHD</span></td><td>Phase-shifting hunter</td></tr>
+<tr><td>Splitter</td><td>Rush</td><td>6</td><td><span class="badge b-unarmored">UNA</span></td><td>Splits into 2 on death</td></tr>
+<tr><td>Assassin</td><td>Teleport</td><td>3</td><td><span class="badge b-unarmored">UNA</span></td><td>Backstab damage</td></tr>
+<tr><td>Goliath</td><td>Tank</td><td>25</td><td><span class="badge b-armored">ARM</span></td><td>Walking fortress, tri-spread</td></tr>
+<tr><td>Infestor</td><td>Orbit</td><td>8</td><td><span class="badge b-swarm">SWM</span></td><td>Spawns ticks on death</td></tr>
+<tr><td>Artillery</td><td>Snipe</td><td>5</td><td><span class="badge b-armored">ARM</span></td><td>Long-range AoE bombardment</td></tr>
+<tr><td>Tick</td><td>Swarm</td><td>1</td><td><span class="badge b-armored">ARM</span></td><td>Tiny armored, hard to hit</td></tr>
+<tr><td>Berserker</td><td>Rush</td><td>10</td><td><span class="badge b-unarmored">UNA</span></td><td>Enrages at low HP (2x speed)</td></tr>
+</tbody>
+</table>
+
+<h3>Tier 4 (Waves 16&ndash;20) &mdash; 10 Types</h3>
+<table class="tbl-compact">
+<thead><tr><th>Enemy</th><th>Behavior</th><th>HP</th><th>Armor</th><th>Key Trait</th></tr></thead>
+<tbody>
+<tr><td>Revenant</td><td>Teleport</td><td>8</td><td><span class="badge b-shielded">SHD</span></td><td>Revives once at 50% HP</td></tr>
+<tr><td>Colossus</td><td>Tank</td><td>40</td><td><span class="badge b-armored">ARM</span></td><td>Enormous, quad-spread</td></tr>
+<tr><td>Swarmer</td><td>Swarm</td><td>1</td><td><span class="badge b-swarm">SWM</span></td><td>Micro-unit, huge packs</td></tr>
+<tr><td>Nexus</td><td>Orbit</td><td>12</td><td><span class="badge b-shielded">SHD</span></td><td>Shields nearby allies</td></tr>
+<tr><td>Stalker</td><td>Snipe</td><td>4</td><td><span class="badge b-unarmored">UNA</span></td><td>Cloaked sniper</td></tr>
+<tr><td>Hive Carrier</td><td>Orbit</td><td>18</td><td><span class="badge b-swarm">SWM</span></td><td>Spawns swarmers every 3s</td></tr>
+<tr><td>Plasma Knight</td><td>Strafe</td><td>12</td><td><span class="badge b-shielded">SHD</span></td><td>Shield + melee combo</td></tr>
+<tr><td>Demolisher</td><td>Bomb</td><td>15</td><td><span class="badge b-armored">ARM</span></td><td>Huge explosion radius</td></tr>
+<tr><td>Voidwalker</td><td>Teleport</td><td>6</td><td><span class="badge b-unarmored">UNA</span></td><td>Warps through dimensions</td></tr>
+<tr><td>Brute</td><td>Tank</td><td>16</td><td><span class="badge b-unarmored">UNA</span></td><td>Slow and relentless</td></tr>
+</tbody>
+</table>
+
+<h3>Tier 5 (Waves 21+) &mdash; 10 Types</h3>
+<table class="tbl-compact">
+<thead><tr><th>Enemy</th><th>Behavior</th><th>HP</th><th>Armor</th><th>Key Trait</th></tr></thead>
+<tbody>
+<tr><td>Dreadnought</td><td>Tank</td><td>50</td><td><span class="badge b-armored">ARM</span></td><td>Mini-boss HP</td></tr>
+<tr><td>Templar</td><td>Strafe</td><td>15</td><td><span class="badge b-shielded">SHD</span></td><td>Reflects shots</td></tr>
+<tr><td>Lich</td><td>Orbit</td><td>20</td><td><span class="badge b-unarmored">UNA</span></td><td>Resurrects dead enemies</td></tr>
+<tr><td>Judicator</td><td>Snipe</td><td>8</td><td><span class="badge b-armored">ARM</span></td><td>Explosive rounds, AoE sniper</td></tr>
+<tr><td>Phase Lord</td><td>Teleport</td><td>12</td><td><span class="badge b-shielded">SHD</span></td><td>Rapid blink master</td></tr>
+<tr><td>Hive Queen</td><td>Orbit</td><td>30</td><td><span class="badge b-swarm">SWM</span></td><td>Constantly spawns minions</td></tr>
+<tr><td>Annihilator</td><td>Strafe</td><td>25</td><td><span class="badge b-armored">ARM</span></td><td>Heavy spread fire</td></tr>
+<tr><td>Shadow</td><td>Teleport</td><td>5</td><td><span class="badge b-unarmored">UNA</span></td><td>Nearly invisible, lightning-fast</td></tr>
+<tr><td>Omega Drone</td><td>Strafe</td><td>18</td><td><span class="badge b-shielded">SHD</span></td><td>Ultimate combat drone</td></tr>
+<tr><td>Harbinger</td><td>Orbit</td><td>35</td><td><span class="badge b-armored">ARM</span></td><td>Buffs all nearby enemies</td></tr>
+</tbody>
+</table>
+
+<h3>Elite Enemies</h3>
+<p>Any enemy has an 8% chance to spawn as elite: HP x3.0, Speed x1.15, Radius x1.3, gold crown visual, 50% chance to drop celestial materials.</p>
+</section>
+
+<!-- ================================================================ -->
+<section id="bosses" class="sec-red">
+<h2>BOSS ENCOUNTERS (15 BOSSES)</h2>
+<p>Bosses appear every 5 waves. After wave 75, bosses cycle with +25% HP each loop (caps at 2.0x).</p>
+<table>
+<thead><tr><th>Boss</th><th>Wave</th><th>HP Mult</th><th>Armor</th><th>Summons</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td>Sentinel</td><td>5</td><td>2.5x</td><td><span class="badge b-shielded">SHD</span></td><td>Phantoms</td><td>Ancient Shield Nexus</td></tr>
+<tr><td>Ironclad</td><td>10</td><td>4.0x</td><td><span class="badge b-armored">ARM</span></td><td>Brutes</td><td>Indestructible War Engine</td></tr>
+<tr><td>Wraith Queen</td><td>15</td><td>5.5x</td><td><span class="badge b-unarmored">UNA</span></td><td>Swarmers</td><td>Phantom Matriarch</td></tr>
+<tr><td>Hive Mind</td><td>20</td><td>7.0x</td><td><span class="badge b-swarm">SWM</span></td><td>Ticks</td><td>Living Superorganism</td></tr>
+<tr><td>Overlord</td><td>25</td><td>10.0x</td><td>Cycles</td><td>Omega Drones</td><td>Supreme Fleet Commander</td></tr>
+<tr><td>Void Reaver</td><td>30</td><td>6.0x</td><td><span class="badge b-unarmored">UNA</span></td><td>Phantoms</td><td>Dimensional Predator</td></tr>
+<tr><td>Storm Titan</td><td>35</td><td>7.5x</td><td><span class="badge b-shielded">SHD</span></td><td>Sentries</td><td>Living Thunderstorm</td></tr>
+<tr><td>Plague Mother</td><td>40</td><td>8.0x</td><td><span class="badge b-swarm">SWM</span></td><td>Swarmers</td><td>Parasitic Hive Queen</td></tr>
+<tr><td>Siege Breaker</td><td>45</td><td>9.0x</td><td><span class="badge b-armored">ARM</span></td><td>Brutes</td><td>Unstoppable Siege Engine</td></tr>
+<tr><td>Dark Archon</td><td>50</td><td>11.0x</td><td><span class="badge b-shielded">SHD</span></td><td>Phantoms</td><td>Psionic Nightmare</td></tr>
+<tr><td>Crimson Warden</td><td>55</td><td>12.0x</td><td><span class="badge b-armored">ARM</span></td><td>Brutes</td><td>Blood-Forged Fortress</td></tr>
+<tr><td>Null Wyrm</td><td>60</td><td>13.0x</td><td><span class="badge b-unarmored">UNA</span></td><td>Phantoms</td><td>Cosmic Void Serpent</td></tr>
+<tr><td>Omega Construct</td><td>65</td><td>14.0x</td><td><span class="badge b-shielded">SHD</span></td><td>Sentries</td><td>Perfected War Machine</td></tr>
+<tr><td>Entropy Lord</td><td>70</td><td>15.0x</td><td><span class="badge b-swarm">SWM</span></td><td>Swarmers</td><td>Avatar of Chaos</td></tr>
+<tr><td>Primordial</td><td>75</td><td>18.0x</td><td><span class="badge b-shielded">SHD</span></td><td>Phantoms</td><td>The First and Last Enemy</td></tr>
+</tbody>
+</table>
+
+<h3>Boss HP Formula</h3>
+<pre>HP = 300 * hp_mult * difficulty_mult * wave_scale * cycle_mult
+wave_scale = min(8.0, 1 + (wave / 5) * 0.25)
+cycle_mult = 1.0 + min(cycle, 4) * 0.25   (caps at 2.0x)</pre>
+
+<h3>Boss Phases (4 Phases)</h3>
+<table class="tbl-compact">
+<thead><tr><th>Phase</th><th>HP Threshold</th><th>Behavior</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>100%&ndash;60%</td><td>Aimed single shots</td></tr>
+<tr><td>2</td><td>60%&ndash;30%</td><td>Rotating spread + aimed doubles + burst</td></tr>
+<tr><td>3</td><td>30%&ndash;15%</td><td>5-way spread + spinning bullets + walls</td></tr>
+<tr><td>4</td><td>Below 15%</td><td>Bullet hell dual spiral + rapid 5-way burst</td></tr>
+</tbody>
+</table>
+
+<h3>Boss Unlocks</h3>
+<table class="tbl-compact">
+<thead><tr><th>Boss Defeated</th><th>Unlocks</th></tr></thead>
+<tbody>
+<tr><td>Sentinel</td><td>Berserker chassis + Tesla Coil weapon</td></tr>
+<tr><td>Ironclad</td><td>Wraith chassis + Missile Pod weapon</td></tr>
+<tr><td>Wraith Queen</td><td>Drone Commander chassis + Nanite Swarm weapon</td></tr>
+<tr><td>Hive Mind</td><td>Titan chassis + Nuke weapon</td></tr>
+<tr><td>Overlord</td><td>None (final campaign boss)</td></tr>
+</tbody>
+</table>
+</section>
+
+<!-- ================================================================ -->
+<section id="waves">
+<h2>WAVE SYSTEM &amp; PROGRESSION</h2>
+<h3>Wave Types</h3>
+<table class="tbl-compact">
+<thead><tr><th>Type</th><th>Label</th><th>Composition</th></tr></thead>
+<tbody>
+<tr><td>Standard</td><td>STANDARD ASSAULT</td><td>Mixed basic enemies</td></tr>
+<tr><td>Swarm</td><td>SWARM INBOUND</td><td>Swarm drones, seekers, ticks</td></tr>
+<tr><td>Heavy</td><td>HEAVY CONVOY</td><td>Grunts, juggernauts, goliaths, colossus</td></tr>
+<tr><td>Phantom</td><td>GHOST FLEET</td><td>Phantoms, cloakers, wraiths, voidwalkers</td></tr>
+<tr><td>Sniper</td><td>SNIPER ALLEY</td><td>Sentries, snipers, artillery, stalkers</td></tr>
+<tr><td>Armored</td><td>ARMORED CONVOY</td><td>Shield bearers, aegis, juggernauts, ticks</td></tr>
+<tr><td>Rush</td><td>BLITZ RUSH</td><td>Scouts, seekers, chargers, berserkers</td></tr>
+<tr><td>Mixed</td><td>ALL-OUT WAR</td><td>Equal mix of all types</td></tr>
+<tr><td>Elite</td><td>ELITE STRIKE</td><td>Tier 5 enemies only</td></tr>
+<tr><td>Nightmare</td><td>NIGHTMARE WAVE</td><td>Liches, hive queens, harbingers, dreadnoughts</td></tr>
+<tr><td>Hazard</td><td>HAZARD ZONE</td><td>Asteroid storm (no enemies, dodge debris)</td></tr>
+</tbody>
+</table>
+
+<h3>Wave Modifiers</h3>
+<table class="tbl-compact">
+<thead><tr><th>Modifier</th><th>Effect</th></tr></thead>
+<tbody>
+<tr><td>Overdrive</td><td>Enemies +40% speed</td></tr>
+<tr><td>Shielded</td><td>All enemies spawn shielded</td></tr>
+<tr><td>Regenerating</td><td>Enemies slowly heal</td></tr>
+<tr><td>Dense Swarm</td><td>+50% enemies, -30% HP each</td></tr>
+<tr><td>Volatile</td><td>Enemies explode on death</td></tr>
+<tr><td>Sensor Jam</td><td>Reduced visibility</td></tr>
+<tr><td>Bounty Hunt</td><td>2x credits per kill</td></tr>
+<tr><td>Enraged</td><td>Enemies deal 2x contact damage</td></tr>
+<tr><td>Reinforced</td><td>All enemies +50% HP</td></tr>
+</tbody>
+</table>
+
+<h3>Progression Sectors</h3>
+<table class="tbl-compact">
+<thead><tr><th>Sector</th><th>Waves</th><th>Boss</th><th>Enemy Tier</th></tr></thead>
+<tbody>
+<tr><td>Alpha</td><td>1&ndash;5</td><td>Sentinel</td><td>1</td></tr>
+<tr><td>Beta</td><td>6&ndash;10</td><td>Ironclad</td><td>2</td></tr>
+<tr><td>Gamma</td><td>11&ndash;15</td><td>Wraith Queen</td><td>3</td></tr>
+<tr><td>Delta</td><td>16&ndash;20</td><td>Hive Mind</td><td>4</td></tr>
+<tr><td>Omega</td><td>21&ndash;25</td><td>Overlord</td><td>5</td></tr>
+<tr><td>Endless Abyss</td><td>26&ndash;200</td><td>Cycling bosses</td><td>5</td></tr>
+</tbody>
+</table>
+</section>
+
+<!-- ================================================================ -->
+<section id="objectives" class="sec-gold">
+<h2>OBJECTIVES &amp; FOMO SYSTEM</h2>
+<p>Each wave has a randomly generated objective from 20+ condition types.</p>
+<table class="tbl-compact">
+<thead><tr><th>ID</th><th>Example</th><th>Type</th></tr></thead>
+<tbody>
+<tr><td>no_damage</td><td>Take no damage</td><td>Survival</td></tr>
+<tr><td>speed_clear</td><td>Clear in 15/20/25/30s</td><td>Timed</td></tr>
+<tr><td>combo</td><td>Reach 3/5/8/12-kill combo</td><td>Combo</td></tr>
+<tr><td>full_hp</td><td>End at full HP</td><td>Survival</td></tr>
+<tr><td>kill_elite</td><td>Kill an elite enemy</td><td>Kill</td></tr>
+<tr><td>timed_kills</td><td>Kill 5/10/15 in 10/15/20s</td><td>Timed</td></tr>
+<tr><td>no_miss</td><td>70/80/90% accuracy</td><td>Accuracy</td></tr>
+<tr><td>kill_count</td><td>Kill 10/15/20/30 enemies</td><td>Kill</td></tr>
+<tr><td>no_ult</td><td>Clear without using ult</td><td>Restriction</td></tr>
+<tr><td>melee_kills</td><td>Kill 2/3/5 by ramming</td><td>Kill</td></tr>
+<tr><td>collect_scraps</td><td>Collect 50/100/150 scraps</td><td>Collect</td></tr>
+<tr><td>survive_time</td><td>Survive 30/45/60s</td><td>Timed</td></tr>
+<tr><td>multi_weapon</td><td>Use all 3 weapon slots</td><td>Restriction</td></tr>
+</tbody>
+</table>
+<h3>FOMO Mechanics</h3>
+<ul>
+<li><strong>Countdown timers</strong> pulse red when below 25% remaining</li>
+<li><strong>Bonus multiplier</strong> starts at 2.0x, decays to 1.0x over wave duration</li>
+<li><strong>Streak counter</strong> for consecutive completions: +50 credits each</li>
+<li><strong>PERFECT WAVE</strong> (no damage taken + objective complete) = 3x bonus</li>
+<li><strong>"LAST CHANCE"</strong> warning flashes when timer &lt; 25%</li>
+</ul>
+</section>
+
+<!-- ================================================================ -->
+<section id="exploration" class="sec-green">
+<h2>EXPLORATION PHASE</h2>
+<p>Between combat waves, exploration events provide resources and variety.</p>
+<table class="tbl-compact">
+<thead><tr><th>Event</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td>Asteroid Field</td><td>Mine asteroids for scraps and materials</td></tr>
+<tr><td>Supply Drop</td><td>Ammo and health pickups</td></tr>
+<tr><td>Data Cache</td><td>Data core pickups</td></tr>
+<tr><td>Scrap Storm</td><td>Dense scrap drops</td></tr>
+<tr><td>Derelict Fleet</td><td>Explore destroyed ships for loot</td></tr>
+<tr><td>Rest Stop</td><td>Healing zone</td></tr>
+<tr><td>Supply Beacon</td><td>Mini shop with discounted items</td></tr>
+<tr><td>Rare Asteroid Belt</td><td>High-value asteroids with rare materials</td></tr>
+<tr><td>Cosmic Nebula</td><td>Visual event with material drops</td></tr>
+</tbody>
+</table>
+
+<h3>Asteroid Types</h3>
+<table class="tbl-compact">
+<thead><tr><th>Type</th><th>HP Mult</th><th>Materials</th><th>Drop %</th></tr></thead>
+<tbody>
+<tr><td>Rocky</td><td>1.0x</td><td>Void Dust</td><td>20%</td></tr>
+<tr><td>Iron</td><td>1.5x</td><td>Neutronium</td><td>15%</td></tr>
+<tr><td>Crystal</td><td>2.0x</td><td>Plasma Shard, Cryo Core</td><td>25%</td></tr>
+<tr><td>Ember</td><td>2.5x</td><td>Solar Ember</td><td>30%</td></tr>
+<tr><td>Void</td><td>3.0x</td><td>Void Dust, Neutronium</td><td>40%</td></tr>
+</tbody>
+</table>
+</section>
+
+<!-- ================================================================ -->
+<section id="shop">
+<h2>PERMANENT UPGRADES (SHOP)</h2>
+<p>Purchased with credits. Persist across all runs.</p>
+<table>
+<thead><tr><th>Upgrade</th><th>Effect/Level</th><th>Max Lv</th><th>Base Cost</th></tr></thead>
+<tbody>
+<tr><td>Titanium Hull</td><td>+1 max HP</td><td>10</td><td>500</td></tr>
+<tr><td>Better Servos</td><td>+10% speed</td><td>8</td><td>500</td></tr>
+<tr><td>Dash Capacitors</td><td>-15% dash cooldown</td><td>6</td><td>500</td></tr>
+<tr><td>Ammo Belts</td><td>+20 max ammo</td><td>10</td><td>500</td></tr>
+<tr><td>Magnetism</td><td>+50% pickup range</td><td>5</td><td>1000</td></tr>
+<tr><td>Scrapper</td><td>+20% scrap yield</td><td>5</td><td>1000</td></tr>
+<tr><td>Hardlight Plate</td><td>Block 1 fatal blow/wave</td><td>3</td><td>1500</td></tr>
+<tr><td>Thrift</td><td>Ammo recycling chance</td><td>3</td><td>1500</td></tr>
+<tr><td>Over-charger</td><td>+20% ult charge rate</td><td>5</td><td>2000</td></tr>
+<tr><td>Bargain Hunter</td><td>-10% shop prices</td><td>3</td><td>2000</td></tr>
+<tr><td>Trade Routes</td><td>+15% credits earned</td><td>5</td><td>1000</td></tr>
+<tr><td>Precision Core</td><td>+3% crit chance</td><td>10</td><td>1500</td></tr>
+<tr><td>Mineral Scanner</td><td>+15% material drops</td><td>5</td><td>1500</td></tr>
+<tr><td>Auto-Repair</td><td>Heal 1 HP per 45s</td><td>3</td><td>2500</td></tr>
+<tr><td>Salvage Expert</td><td>+10% double drop chance</td><td>5</td><td>2000</td></tr>
+</tbody>
+</table>
+<p>Cost scaling: <code>base_cost + (current_level * 750)</code>, modified by Bargain Hunter.</p>
+</section>
+
+<!-- ================================================================ -->
+<section id="lab" class="sec-purple">
+<h2>RESEARCH LAB (300 ELEMENTS)</h2>
+<p>The Research Lab is the game's deepest progression system. 300 research elements organized into 17 categories with a tier-based tech tree. Each element connects to existing game systems (weapons, chassis, enemies, co-pilots, etc.).</p>
+
+<h3>Tier System</h3>
+<div class="stat-row">
+  <div class="stat-card"><div class="label"><span class="tier-badge t1">T1</span> BASIC</div><div class="value" style="color:#b4dcb4;font-size:16px">Permanent passive. Low cost.</div></div>
+  <div class="stat-card"><div class="label"><span class="tier-badge t2">T2</span> ADVANCED</div><div class="value" style="color:#64c8ff;font-size:16px">Permanent passive. Moderate cost.</div></div>
+  <div class="stat-card"><div class="label"><span class="tier-badge t3">T3</span> EXPERT</div><div class="value" style="color:#ffb432;font-size:16px">Requires mod slot. Expensive.</div></div>
+  <div class="stat-card"><div class="label"><span class="tier-badge t4">T4</span> ELITE</div><div class="value" style="color:#ff50ff;font-size:16px">Requires mod slot. Very expensive.</div></div>
+</div>
+
+<h3>17 Research Categories</h3>
+<div class="lab-cats">
+  <span class="lab-cat" style="background:#ffffc840;color:#ffffc8;border:1px solid #ffffc8">KINETIC (20)</span>
+  <span class="lab-cat" style="background:#0096ff30;color:#0096ff;border:1px solid #0096ff">ENERGY (20)</span>
+  <span class="lab-cat" style="background:#ff640030;color:#ff6400;border:1px solid #ff6400">EXPLOSIVE (20)</span>
+  <span class="lab-cat" style="background:#32ff6430;color:#32ff64;border:1px solid #32ff64">ELEMENTAL (20)</span>
+  <span class="lab-cat" style="background:#ff505030;color:#ff5050;border:1px solid #ff5050">OFFENSE (20)</span>
+  <span class="lab-cat" style="background:#64c8ff30;color:#64c8ff;border:1px solid #64c8ff">DEFENSE (20)</span>
+  <span class="lab-cat" style="background:#c8ff6430;color:#c8ff64;border:1px solid #c8ff64">MOBILITY (17)</span>
+  <span class="lab-cat" style="background:#ffdc6430;color:#ffdc64;border:1px solid #ffdc64">DRONE (16)</span>
+  <span class="lab-cat" style="background:#c832ff30;color:#c832ff;border:1px solid #c832ff">ULTIMATE (16)</span>
+  <span class="lab-cat" style="background:#ffd25030;color:#ffd250;border:1px solid #ffd250">ECONOMY (16)</span>
+  <span class="lab-cat" style="background:#64ffb430;color:#64ffb4;border:1px solid #64ffb4">SURVIVAL (16)</span>
+  <span class="lab-cat" style="background:#ff960030;color:#ff9600;border:1px solid #ff9600">COMBO (14)</span>
+  <span class="lab-cat" style="background:#ff323230;color:#ff3232;border:1px solid #ff3232">SPECIALIST (14)</span>
+  <span class="lab-cat" style="background:#b4b4ff30;color:#b4b4ff;border:1px solid #b4b4ff">COPILOT (12)</span>
+  <span class="lab-cat" style="background:#00ffff30;color:#00ffff;border:1px solid #00ffff">CHASSIS (17)</span>
+  <span class="lab-cat" style="background:#ffc8ff30;color:#ffc8ff;border:1px solid #ffc8ff">MASTERY (22)</span>
+  <span class="lab-cat" style="background:#ffffff30;color:#ffffff;border:1px solid #ffffff">EXOTIC (21)</span>
+</div>
+
+<h3>Tech Tree Structure</h3>
+<p>Research items form prerequisite chains within each category. Higher-tier items require lower-tier items to be researched first. Example chain:</p>
+<pre>T1: Hardened Tips (50s/0c) &rarr; T2: AP Sabot Rounds (120s/1c) &rarr; T3: Hypervelocity Core (250s/3c) &rarr; T4: Kinetic Singularity (500s/6c)</pre>
+
+<h3>Cross-System Connections</h3>
+<ul>
+<li><strong>KINETIC/ENERGY/EXPLOSIVE/ELEMENTAL:</strong> Enhance specific damage-type weapons (e.g., "Railgun damage +30%", "Tesla chain range +40%")</li>
+<li><strong>OFFENSE/DEFENSE/MOBILITY:</strong> General stat bonuses (crit chance, HP regen, dash upgrades)</li>
+<li><strong>DRONE:</strong> Improve autonomous drone combat (range, damage, count, behavior)</li>
+<li><strong>ULTIMATE:</strong> Enhance chassis ultimate abilities (charge speed, duration, power)</li>
+<li><strong>ECONOMY:</strong> Resource gathering bonuses (scrap, credits, material drops)</li>
+<li><strong>COPILOT:</strong> Upgrade co-pilot abilities (Vex targeting, Mira yields, Jax shields, Kael damage)</li>
+<li><strong>CHASSIS:</strong> One upgrade per chassis (17 total), enhancing unique chassis identity</li>
+<li><strong>MASTERY:</strong> One upgrade per shared weapon (22 total), pushing weapons to extremes</li>
+<li><strong>EXOTIC:</strong> Cross-system synergies (drone-weapon sync, kill chain reactor, etc.)</li>
+</ul>
+
+<h3>Capstone</h3>
+<p><strong>The Final Theorem</strong> (1500 Scrap / 12 Cores, T4 EXOTIC) &mdash; All research passives permanently active regardless of mod slots. The ultimate research achievement.</p>
+</section>
+
+<!-- ================================================================ -->
+<section id="synergies">
+<h2>LEGACY SYNERGIES &amp; BLUEPRINTS</h2>
+<p>15 original synergy blueprints. Researched using Scraps + Data Cores and equipped in mod slots.</p>
+<table>
+<thead><tr><th>Synergy</th><th>Cost</th><th>Type</th><th>Effect</th></tr></thead>
+<tbody>
+<tr><td>Overclock</td><td>200s/1c</td><td><span class="badge b-passive">ALL</span></td><td>Fire rate +20%</td></tr>
+<tr><td>Heavy Caliber</td><td>200s/1c</td><td><span class="badge b-passive">ALL</span></td><td>DMG +50%, bullet speed -30%</td></tr>
+<tr><td>Vampirism</td><td>300s/2c</td><td><span class="badge b-passive">PASSIVE</span></td><td>1% heal on kill</td></tr>
+<tr><td>Splitter</td><td>300s/2c</td><td><span class="badge b-kinetic">KINETIC</span></td><td>Bullets shatter into shrapnel on impact</td></tr>
+<tr><td>Chain Lightning</td><td>300s/2c</td><td><span class="badge b-energy">ENERGY</span></td><td>Hits arc electricity to nearby enemies</td></tr>
+<tr><td>Shrapnel</td><td>300s/2c</td><td><span class="badge b-explosive">EXPLOSIVE</span></td><td>Kills spawn mini-bombs</td></tr>
+<tr><td>Thermite</td><td>300s/2c</td><td><span class="badge b-elemental">ELEMENTAL</span></td><td>Hits apply burn DOT</td></tr>
+<tr><td>Nanobots</td><td>400s/3c</td><td><span class="badge b-passive">PASSIVE</span></td><td>Regen 1 HP per 60s</td></tr>
+<tr><td>Engine Trail</td><td>400s/3c</td><td><span class="badge b-passive">PASSIVE</span></td><td>Dashing leaves fire pools</td></tr>
+<tr><td>Last Stand</td><td>500s/5c</td><td><span class="badge b-passive">PASSIVE</span></td><td>Survive lethal damage once per run</td></tr>
+<tr><td>Piercing Rounds</td><td>300s/2c</td><td><span class="badge b-kinetic">KINETIC</span></td><td>Rounds pierce +1 extra enemy</td></tr>
+<tr><td>EMP Surge</td><td>350s/3c</td><td><span class="badge b-energy">ENERGY</span></td><td>Energy kills stun nearby enemies 1s</td></tr>
+<tr><td>Proximity Fuse</td><td>350s/3c</td><td><span class="badge b-explosive">EXPLOSIVE</span></td><td>Rounds auto-detonate near targets</td></tr>
+<tr><td>Acid Pools</td><td>300s/2c</td><td><span class="badge b-elemental">ELEMENTAL</span></td><td>Kills leave dissolving acid</td></tr>
+<tr><td>Adrenaline Rush</td><td>400s/3c</td><td><span class="badge b-passive">PASSIVE</span></td><td>5+ rapid kills = fire rate +30%</td></tr>
+</tbody>
+</table>
+</section>
+
+<!-- ================================================================ -->
+<section id="workshop" class="sec-elemental">
+<h2>CELESTIAL MATERIALS &amp; WORKSHOP</h2>
+<h3>Materials</h3>
+<table class="tbl-compact">
+<thead><tr><th>Material</th><th>Color</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td>Neutronium</td><td style="color:#c0e0ff">Blue-white</td><td>Collapsed star core fragment</td></tr>
+<tr><td>Plasma Shard</td><td style="color:#ff8040">Orange-red</td><td>Crystallized solar plasma</td></tr>
+<tr><td>Void Dust</td><td style="color:#c080ff">Purple</td><td>Dark matter residue</td></tr>
+<tr><td>Cryo Core</td><td style="color:#60ffff">Cyan</td><td>Frozen star heart</td></tr>
+<tr><td>Solar Ember</td><td style="color:#ffd060">Gold</td><td>Dying sun fragment</td></tr>
+</tbody>
+</table>
+<p><strong>Drop sources:</strong> Asteroids (15&ndash;40% by type), Elite enemies (50%), Bosses (2&ndash;4 guaranteed), Mineral Scanner upgrade (+15%/level).</p>
+
+<h3>Workshop Recipes &mdash; Devices (13)</h3>
+<table class="tbl-compact">
+<thead><tr><th>Device</th><th>Materials</th><th>Type</th><th>Effect</th></tr></thead>
+<tbody>
+<tr><td>Plasma Shield</td><td>3 Plasma + 2 Neutronium</td><td>Shield</td><td>+1 shield charge/wave</td></tr>
+<tr><td>Cryo Barrier</td><td>4 Cryo + 1 Void</td><td>Shield</td><td>Freeze nearby on hit</td></tr>
+<tr><td>Neutron Hull</td><td>5 Neutronium + 2 Cryo</td><td>Hull</td><td>Max HP +2</td></tr>
+<tr><td>Reactive Armor</td><td>4 Neutronium + 2 Solar</td><td>Hull</td><td>Reflect 25% damage</td></tr>
+<tr><td>Ember Drive</td><td>3 Solar + 2 Plasma</td><td>Engine</td><td>Speed +1</td></tr>
+<tr><td>Void Thrusters</td><td>5 Void + 1 Plasma</td><td>Engine</td><td>+50% dash range, -20% cooldown</td></tr>
+<tr><td>Ammo Fabricator</td><td>4 Plasma + 2 Cryo</td><td>Utility</td><td>Regen 1 ammo/5s</td></tr>
+<tr><td>Scrap Magnet</td><td>3 Neutronium + 1 Solar</td><td>Utility</td><td>+100% pickup range</td></tr>
+<tr><td>Targeting Matrix</td><td>3 Plasma + 3 Void</td><td>Utility</td><td>+20% weapon accuracy</td></tr>
+<tr><td>Overcharge Core</td><td>4 Solar + 3 Plasma</td><td>Combat</td><td>+25% weapon damage</td></tr>
+<tr><td>Critical Lens</td><td>4 Void + 2 Cryo</td><td>Combat</td><td>+15% crit chance</td></tr>
+<tr><td>Blade Array</td><td>5 Neutronium + 3 Solar</td><td>Combat</td><td>1 dmg/s within 80px</td></tr>
+<tr><td>Predator Scope</td><td>3 Void + 2 Plasma</td><td>Combat</td><td>+50% dmg to &lt;50% HP enemies</td></tr>
+</tbody>
+</table>
+</section>
+
+<!-- ================================================================ -->
+<section id="devices">
+<h2>DEVICE SYSTEM</h2>
+<p>Devices are crafted in the Workshop and equipped in device slots (limited by chassis level). They provide passive bonuses during combat.</p>
+<ul>
+<li><strong>Shield:</strong> Plasma Shield, Cryo Barrier</li>
+<li><strong>Hull:</strong> Neutron Hull, Reactive Armor</li>
+<li><strong>Engine:</strong> Ember Drive, Void Thrusters</li>
+<li><strong>Utility:</strong> Ammo Fabricator, Scrap Magnet, Targeting Matrix</li>
+<li><strong>Combat:</strong> Overcharge Core, Critical Lens, Blade Array, Predator Scope</li>
+</ul>
+<p>Slot count depends on chassis level. At level 5: Tank has 3 slots, Titan has 4, Ninja has 1, Colossus has 4.</p>
+</section>
+
+<!-- ================================================================ -->
+<section id="campaign" class="sec-gold">
+<h2>CAMPAIGN MODE</h2>
+<p>Four structured campaigns with sequential missions:</p>
+
+<div class="improvement">
+<h4>Frontier Patrol <span class="priority priority-low">BEGINNER</span></h4>
+<p>Reward: 5000 credits. 5 missions: escort, discover derelicts, protect civilians, mine asteroids, defeat Sentinel.</p>
+</div>
+
+<div class="improvement">
+<h4>Convoy Raiders <span class="priority priority-medium">INTERMEDIATE</span></h4>
+<p>Reward: 8000 credits + Corsair chassis. 5 missions: blockade run, cargo heist, destroy shielded escorts, defeat Ironclad, loot materials.</p>
+</div>
+
+<div class="improvement">
+<h4>Shadow Recon <span class="priority priority-medium">ADVANCED</span></h4>
+<p>Reward: 12000 credits + Specter chassis. 5 missions: survive in Wraith space, data extraction, sabotage, defeat Wraith Queen, minimal damage run.</p>
+</div>
+
+<div class="improvement">
+<h4>Last Stand <span class="priority priority-high">EXPERT</span></h4>
+<p>Reward: 20000 credits + Juggernaut chassis. 5 missions: defend station, exterminate swarms, supply interdiction, defeat Hive Mind, defeat Overlord.</p>
+</div>
+</section>
+
+<!-- ================================================================ -->
+<section id="scoring" class="sec-explosive">
+<h2>SCORING &amp; COMBO SYSTEM</h2>
+<h3>Kill Combos</h3>
+<p>Kills within a 120-frame window (2 seconds) build combos:</p>
+<table class="tbl-compact">
+<thead><tr><th>Tier</th><th>Kills</th><th>Multiplier</th><th>Color</th></tr></thead>
+<tbody>
+<tr><td>Triple Kill</td><td>3</td><td>1.5x</td><td style="color:#ffff00">Yellow</td></tr>
+<tr><td>Killing Spree</td><td>5</td><td>2.0x</td><td style="color:#ffd050">Gold</td></tr>
+<tr><td>Rampage</td><td>8</td><td>3.0x</td><td style="color:#ff8800">Orange</td></tr>
+<tr><td>Unstoppable</td><td>12</td><td>4.0x</td><td style="color:#ff4040">Red</td></tr>
+<tr><td>Godlike</td><td>20</td><td>6.0x</td><td style="color:#ff40ff">Magenta</td></tr>
+</tbody>
+</table>
+</section>
+
+<!-- ================================================================ -->
+<section id="difficulty">
+<h2>DIFFICULTY SETTINGS</h2>
+<table>
+<thead><tr><th>Difficulty</th><th>Multiplier</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td>Recon</td><td>0.5x</td><td>Easier enemies, lower rewards</td></tr>
+<tr><td>Strike</td><td>1.0x</td><td>Standard experience</td></tr>
+<tr><td>Overkill</td><td>1.5x</td><td>Tougher enemies, higher rewards</td></tr>
+</tbody>
+</table>
+<p>Affects: enemy HP, enemy speed, wave intensity, reward scaling, boss HP formula.</p>
+</section>
+
+<!-- ================================================================ -->
+<section id="save" class="sec-energy">
+<h2>SAVE SYSTEM &amp; PERSISTENCE</h2>
+<h3>Save Data Fields</h3>
+<pre>credits, scraps, data_cores, lost_elements
+perm_levels (dict of all shop upgrade levels)
+unlocked_chassis, current_chassis, chassis_levels
+loadout (3 weapon IDs)
+unlocked_weapons, weapon_levels, evolved_weapons
+unlocked_synergies, active_synergies
+researched_items (300-element research lab progress)
+unlocked_copilots, current_copilot, current_copilot_2
+bosses_defeated
+celestial_inventory (material counts)
+crafted_items (list of crafted recipe names)
+equipped_devices
+checkpoint_wave, difficulty, game_mode
+drone_level, game_completed
+campaign_progress, active_campaign, active_mission
+run_history (best_wave, best_score, best_combo, total_runs, total_kills, total_deaths)</pre>
+<h3>Checkpoint System</h3>
+<ul>
+<li>Checkpoints saved every 5 waves</li>
+<li>Resuming preserves all progression</li>
+<li>New Game starts from wave 1 with current upgrades</li>
+<li>Full reset option wipes all progress</li>
+</ul>
+</section>
+
+<!-- ================================================================ -->
+<section id="visual">
+<h2>VISUAL DESIGN</h2>
+<ul>
+<li><strong>"Clean Command" UI theme</strong> with dark navy backgrounds and cyan/blue accents</li>
+<li>Proportional layout system scales to any display resolution</li>
+<li>Procedural 64x64 pixel art sprites with optional hand-drawn blueprint overrides</li>
+<li>Vignette overlay (soft edge darkening) for cinematic feel</li>
+<li>Fade transitions between all menu screens</li>
+<li>Dynamic parallax star background shifts color with wave progression:
+  <span style="color:#6080ff">Waves 1&ndash;5: Blue</span> &rarr;
+  <span style="color:#40c0c0">6&ndash;10: Teal</span> &rarr;
+  <span style="color:#a060ff">11&ndash;15: Purple</span> &rarr;
+  <span style="color:#ff6060">16&ndash;20: Red</span> &rarr;
+  <span style="color:#ffc040">21+: Gold</span>
+</li>
+</ul>
+<h3>Color Coding</h3>
+<ul>
+<li><span style="color:var(--cyan)">Cyan:</span> Player, UI borders</li>
+<li><span style="color:var(--orange)">Orange/Red:</span> Enemies, explosive damage</li>
+<li><span style="color:var(--green)">Green:</span> Health, elemental damage</li>
+<li><span style="color:var(--energy)">Blue:</span> Energy, shields</li>
+<li><span style="color:var(--gold)">Gold:</span> Credits, ammo, elite enemies</li>
+<li><span style="color:var(--purple)">Purple:</span> Bosses, void materials</li>
+<li><span style="color:#fff">White:</span> Text, hit flash</li>
+</ul>
+</section>
+
+<!-- ================================================================ -->
+<section id="improvements" class="sec-purple">
+<h2>PROPOSED IMPROVEMENTS</h2>
+
+<div class="improvement">
+<h4>1. Audio System <span class="priority priority-high">HIGH</span></h4>
+<p>The game currently has no sound. Adding adaptive music (intensifies per wave) and SFX (weapon fire, enemy death, combos, UI) would dramatically increase engagement. Use <code>pygame.mixer</code> with .ogg files.</p>
+</div>
+
+<div class="improvement">
+<h4>2. Screen Shake &amp; Juice <span class="priority priority-high">HIGH</span></h4>
+<p>Screen shake on explosions and boss phase transitions. Hit-stop (1&ndash;2 frame pause) on critical kills. Bullet impact particles color-coded by damage type. Bigger death explosions for elites/bosses.</p>
+</div>
+
+<div class="improvement">
+<h4>3. Leaderboard / High Scores <span class="priority priority-medium">MEDIUM</span></h4>
+<p>Dedicated Stats/Records screen showing top 10 personal runs with date, chassis, wave, score, difficulty. Optional online leaderboard for web build.</p>
+</div>
+
+<div class="improvement">
+<h4>4. Meta-Progression Challenges <span class="priority priority-medium">MEDIUM</span></h4>
+<p>Achievements, per-chassis mastery tracks, and daily/weekly challenges with bonus rewards.</p>
+</div>
+
+<div class="improvement">
+<h4>5. Weapon Synergy Combos <span class="priority priority-medium">MEDIUM</span></h4>
+<p>Reward specific weapon combinations (e.g., Frost Ray + Railgun = "Shatter Combo" for 3x kinetic to frozen targets).</p>
+</div>
+
+<div class="improvement">
+<h4>6. Endless Mode Post-Game <span class="priority priority-medium">MEDIUM</span></h4>
+<p>After wave 200: New Game+ with prestige tiers granting permanent bonuses per cycle.</p>
+</div>
+
+<div class="improvement">
+<h4>7. Boss Rush Mode <span class="priority priority-low">LOW</span></h4>
+<p>Fight all 15 bosses back-to-back with limited budget. Time trial with separate leaderboard.</p>
+</div>
+
+<div class="improvement">
+<h4>8. Particle System <span class="priority priority-medium">MEDIUM</span></h4>
+<p>Engine trails, bullet trails (color-coded), explosion debris with physics, shield break shatter, boss death cinematic, ambient space dust.</p>
+</div>
+
+<div class="improvement">
+<h4>9. Tutorial / Onboarding <span class="priority priority-medium">MEDIUM</span></h4>
+<p>Interactive first-run tutorial, tooltip system for damage types on first encounter, "Advisor" messages during early waves.</p>
+</div>
+
+<div class="improvement">
+<h4>10. UI/UX Improvements <span class="priority priority-medium">MEDIUM</span></h4>
+<p>Minimap, floating damage numbers, kill feed, quick-restart, loadout presets, weapon comparison view.</p>
+</div>
+
+<div class="improvement">
+<h4>11. Environmental Hazards <span class="priority priority-low">LOW</span></h4>
+<p>Nebula zones (energy +50%), asteroid belts, solar flares (periodic screen-wide damage), black holes, wormholes.</p>
+</div>
+
+<div class="improvement">
+<h4>12. Multiplayer / Co-Op <span class="priority priority-low">LOW</span></h4>
+<p>Local or online 2-player co-op with split loadouts, shared resources, combo chains, and revive mechanics.</p>
+</div>
+
+<div class="improvement">
+<h4>13. Enemy Behavior <span class="priority priority-low">LOW</span></h4>
+<p>Formation AI (V-shape, pincer, encircle), dynamic Director AI adjusting difficulty in real-time, enemy callouts before spawn.</p>
+</div>
+
+<div class="improvement">
+<h4>14. Controller Support <span class="priority priority-low">LOW</span></h4>
+<p>Full gamepad support with auto-aim assist. Touch controls with virtual joystick for mobile web.</p>
+</div>
+
+<div class="improvement">
+<h4>15. Story / Lore <span class="priority priority-low">LOW</span></h4>
+<p>Story beats between sectors, boss intro cinematics, pilot log entries from campaigns, hidden lore fragments in derelict events.</p>
+</div>
+
+</section>
+
+</div><!-- /wrapper -->
+
+<footer style="text-align:center;padding:40px 20px;color:var(--text3);font-size:12px;border-top:1px solid var(--border)">
+  Bit Blaster 2.0 &mdash; Complete Game Documentation &mdash; Generated March 2026
+</footer>
+
+</body>
+</html>

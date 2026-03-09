@@ -1,0 +1,188 @@
+{
+    "version": 1,
+    "assignments": {
+        "scout": {
+            "sheet": "Gemini_Generated_Image_t5bj0jt5bj0jt5bj.png",
+            "row": 0,
+            "col": 1,
+            "cols": 3,
+            "rows": 3,
+            "bg_mode": "auto",
+            "bg_tolerance": 33,
+            "border_color": true,
+            "sprite_file": "images/sprites/enemies/scout.png"
+        },
+        "drone": {
+            "row": 0,
+            "col": 1
+        },
+        "interceptor": {
+            "sheet": "Gemini_Generated_Image_t5bj0jt5bj0jt5bj.png",
+            "row": 0,
+            "col": 0,
+            "cols": 3,
+            "rows": 3,
+            "bg_mode": "auto",
+            "bg_tolerance": 33,
+            "border_color": true,
+            "sprite_file": "images/sprites/enemies/interceptor.png"
+        },
+        "sentry": {
+            "row": 0,
+            "col": 3
+        },
+        "swarm_drone": {
+            "row": 0,
+            "col": 4
+        },
+        "bomber": {
+            "row": 0,
+            "col": 5
+        },
+        "seeker": {
+            "row": 1,
+            "col": 0
+        },
+        "grunt": {
+            "row": 1,
+            "col": 1
+        },
+        "probe": {
+            "row": 1,
+            "col": 2
+        },
+        "raider": {
+            "row": 1,
+            "col": 3
+        },
+        "shield_bearer": {
+            "row": 1,
+            "col": 4
+        },
+        "phantom": {
+            "row": 1,
+            "col": 5
+        },
+        "heavy_drone": {
+            "row": 2,
+            "col": 0
+        },
+        "cloaker": {
+            "row": 2,
+            "col": 1
+        },
+        "enforcer": {
+            "row": 2,
+            "col": 2
+        },
+        "swarm_alpha": {
+            "row": 2,
+            "col": 3
+        },
+        "sniper": {
+            "row": 2,
+            "col": 4
+        },
+        "charger": {
+            "row": 2,
+            "col": 5
+        },
+        "pulse_mine": {
+            "row": 3,
+            "col": 0
+        },
+        "marauder": {
+            "row": 3,
+            "col": 1
+        },
+        "juggernaut": {
+            "row": 3,
+            "col": 2
+        },
+        "aegis": {
+            "row": 3,
+            "col": 3
+        },
+        "wraith": {
+            "row": 3,
+            "col": 4
+        },
+        "splitter": {
+            "row": 3,
+            "col": 5
+        },
+        "assassin": {
+            "row": 4,
+            "col": 0
+        },
+        "goliath": {
+            "row": 4,
+            "col": 1
+        },
+        "infestor": {
+            "row": 4,
+            "col": 2
+        },
+        "artillery": {
+            "row": 4,
+            "col": 3
+        },
+        "tick": {
+            "row": 4,
+            "col": 4
+        },
+        "berserker_e": {
+            "row": 4,
+            "col": 5
+        },
+        "revenant": {
+            "row": 5,
+            "col": 0
+        },
+        "colossus": {
+            "row": 5,
+            "col": 1
+        },
+        "swarmer": {
+            "row": 5,
+            "col": 2
+        },
+        "nexus": {
+            "row": 5,
+            "col": 3
+        },
+        "stalker": {
+            "row": 5,
+            "col": 4
+        },
+        "hive_carrier": {
+            "row": 5,
+            "col": 5
+        },
+        "plasma_knight": {
+            "row": 6,
+            "col": 0
+        },
+        "demolisher": {
+            "row": 6,
+            "col": 1
+        },
+        "voidwalker": {
+            "row": 6,
+            "col": 2
+        },
+        "brute": {
+            "row": 6,
+            "col": 3
+        },
+        "dreadnought": {
+            "row": 6,
+            "col": 4
+        },
+        "templar": {
+            "row": 6,
+            "col": 5
+        }
+    },
+    "boss_assignments": {}
+}

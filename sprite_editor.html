@@ -1,0 +1,2186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bit Blaster 2.0 - Sprite Assignment Editor</title>
+<style>
+/* ======== RESET & THEME ======== */
+:root {
+    --bg: #0e1017;
+    --panel: #14161e;
+    --panel2: #1a1c28;
+    --panel-hover: #1e2030;
+    --border: #263a58;
+    --border2: #304868;
+    --accent: #50b4ff;
+    --accent2: #3090dd;
+    --text: #eef2ff;
+    --dim: #a8b8d0;
+    --dim2: #607090;
+    --success: #50dc78;
+    --warning: #ffb450;
+    --error: #ff5a5a;
+    --gold: #ffd700;
+    --radius: 6px;
+    --gap: 8px;
+    --pad: 12px;
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+    font-family: 'Segoe UI', 'Consolas', monospace;
+    background: var(--bg);
+    color: var(--text);
+    overflow: hidden;
+    height: 100vh;
+    user-select: none;
+}
+input, select, button { font-family: inherit; }
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: var(--panel); }
+::-webkit-scrollbar-thumb { background: var(--dim2); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: var(--dim); }
+
+/* ======== LAYOUT ======== */
+#app {
+    display: grid;
+    grid-template-rows: auto auto 1fr auto auto;
+    height: 100vh;
+}
+#header {
+    display: flex;
+    align-items: center;
+    gap: var(--pad);
+    padding: 6px var(--pad);
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+}
+#header h1 {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--accent);
+    letter-spacing: 1px;
+    white-space: nowrap;
+}
+#header .actions {
+    display: flex;
+    gap: 6px;
+    margin-left: auto;
+}
+#toolbar {
+    display: flex;
+    align-items: center;
+    gap: var(--pad);
+    padding: 6px var(--pad);
+    background: var(--panel2);
+    border-bottom: 1px solid var(--border);
+    flex-wrap: wrap;
+}
+#main {
+    display: grid;
+    grid-template-columns: 1fr 280px 320px;
+    gap: 0;
+    overflow: hidden;
+    min-height: 0;
+}
+#cell-strip {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 6px var(--pad);
+    background: var(--panel);
+    border-top: 1px solid var(--border);
+    overflow-x: auto;
+    min-height: 74px;
+}
+#status-bar {
+    display: flex;
+    align-items: center;
+    padding: 4px var(--pad);
+    background: var(--panel2);
+    border-top: 1px solid var(--border);
+    font-size: 12px;
+    color: var(--dim);
+    gap: var(--pad);
+}
+
+/* ======== BUTTONS ======== */
+.btn {
+    padding: 4px 10px;
+    background: var(--panel2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    color: var(--dim);
+    font-size: 12px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all 0.15s;
+}
+.btn:hover { background: var(--panel-hover); color: var(--text); border-color: var(--border2); }
+.btn.primary { background: var(--accent2); color: #fff; border-color: var(--accent); }
+.btn.primary:hover { background: var(--accent); }
+.btn.success { border-color: var(--success); color: var(--success); }
+.btn.success:hover { background: #1a3020; }
+.btn.danger { border-color: var(--error); color: var(--error); }
+.btn.danger:hover { background: #301a1a; }
+.btn.active { background: var(--accent2); color: #fff; border-color: var(--accent); }
+.btn.small { padding: 2px 6px; font-size: 11px; }
+
+/* ======== TOOLBAR CONTROLS ======== */
+.tool-group {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+.tool-group label {
+    font-size: 11px;
+    color: var(--dim);
+    white-space: nowrap;
+}
+.tool-group input[type="number"] {
+    width: 48px;
+    padding: 3px 4px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    color: var(--text);
+    font-size: 12px;
+    text-align: center;
+}
+.tool-group input[type="range"] {
+    width: 80px;
+    accent-color: var(--accent);
+}
+.tool-group select {
+    padding: 3px 6px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    color: var(--text);
+    font-size: 12px;
+}
+.tool-sep {
+    width: 1px;
+    height: 20px;
+    background: var(--border);
+    margin: 0 4px;
+}
+
+/* ======== SHEET VIEW ======== */
+#sheet-panel {
+    position: relative;
+    background: #0a0c12;
+    border-right: 1px solid var(--border);
+    overflow: hidden;
+}
+#sheet-canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    cursor: crosshair;
+}
+#sheet-panel .hint {
+    position: absolute;
+    bottom: 8px;
+    left: 8px;
+    font-size: 11px;
+    color: var(--dim2);
+    pointer-events: none;
+}
+#sheet-panel .zoom-info {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    font-size: 11px;
+    color: var(--dim2);
+    pointer-events: none;
+}
+#drop-overlay {
+    display: none;
+    position: absolute;
+    inset: 0;
+    background: rgba(80, 180, 255, 0.1);
+    border: 2px dashed var(--accent);
+    z-index: 10;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+    color: var(--accent);
+    pointer-events: none;
+}
+#sheet-panel.drag-over #drop-overlay { display: flex; }
+.empty-state {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    color: var(--dim2);
+}
+.empty-state .icon { font-size: 48px; opacity: 0.3; }
+.empty-state p { font-size: 14px; }
+
+/* ======== PREVIEW PANEL ======== */
+#preview-panel {
+    display: flex;
+    flex-direction: column;
+    border-right: 1px solid var(--border);
+    overflow: hidden;
+}
+.preview-section {
+    padding: var(--gap);
+    border-bottom: 1px solid var(--border);
+}
+.preview-section h3 {
+    font-size: 11px;
+    color: var(--accent);
+    margin-bottom: 6px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+#cell-preview-wrap {
+    position: relative;
+    width: 100%;
+    height: 180px;
+    background: repeating-conic-gradient(#2a2a35 0% 25%, #222230 0% 50%) 0 0 / 16px 16px;
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+#cell-preview-canvas {
+    max-width: 100%;
+    max-height: 100%;
+    image-rendering: pixelated;
+}
+#game-preview-wrap {
+    position: relative;
+    width: 100%;
+    height: 140px;
+    background: #0a0c14;
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    overflow: hidden;
+}
+#game-preview-canvas {
+    width: 100%;
+    height: 100%;
+}
+.preview-info {
+    display: flex;
+    gap: var(--gap);
+    margin-top: 6px;
+    font-size: 11px;
+    color: var(--dim);
+    flex-wrap: wrap;
+}
+.preview-info span { white-space: nowrap; }
+.preview-info .val { color: var(--text); }
+
+/* ======== ASSIGNMENT INFO ======== */
+#assign-section {
+    padding: var(--gap);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+#assign-section .assign-row {
+    display: flex;
+    gap: 4px;
+}
+
+/* ======== ENEMY LIST ======== */
+#enemy-panel {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background: var(--panel);
+}
+#enemy-header {
+    padding: 8px var(--pad);
+    border-bottom: 1px solid var(--border);
+}
+#enemy-header h3 {
+    font-size: 12px;
+    color: var(--accent);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-bottom: 6px;
+}
+#enemy-search {
+    width: 100%;
+    padding: 5px 8px;
+    background: var(--panel2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    color: var(--text);
+    font-size: 12px;
+}
+#enemy-search::placeholder { color: var(--dim2); }
+#enemy-search:focus { outline: none; border-color: var(--accent); }
+#enemy-list {
+    flex: 1;
+    overflow-y: auto;
+    padding: 4px 0;
+}
+.enemy-cat {
+    padding: 4px var(--pad);
+    font-size: 10px;
+    color: var(--dim2);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    border-top: 1px solid var(--border);
+    position: sticky;
+    top: 0;
+    background: var(--panel);
+    z-index: 1;
+    cursor: pointer;
+}
+.enemy-cat:first-child { border-top: none; }
+.enemy-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px var(--pad);
+    cursor: pointer;
+    transition: background 0.1s;
+    min-height: 32px;
+}
+.enemy-item:hover { background: var(--panel-hover); }
+.enemy-item.selected { background: #1a2a40; outline: 1px solid var(--accent); }
+.enemy-item.assigned .enemy-name { color: var(--success); }
+.enemy-thumb {
+    width: 24px;
+    height: 24px;
+    border-radius: 3px;
+    border: 1px solid var(--border);
+    background: var(--panel2);
+    overflow: hidden;
+    flex-shrink: 0;
+    image-rendering: pixelated;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.enemy-thumb img, .enemy-thumb canvas {
+    max-width: 100%;
+    max-height: 100%;
+    image-rendering: pixelated;
+}
+.enemy-info { flex: 1; min-width: 0; }
+.enemy-name {
+    font-size: 12px;
+    color: var(--dim);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.enemy-meta {
+    font-size: 10px;
+    color: var(--dim2);
+}
+.enemy-tier-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+}
+.enemy-check {
+    color: var(--success);
+    font-size: 14px;
+    flex-shrink: 0;
+    width: 16px;
+    text-align: center;
+}
+#enemy-stats {
+    padding: 6px var(--pad);
+    border-top: 1px solid var(--border);
+    font-size: 11px;
+    color: var(--dim);
+    display: flex;
+    justify-content: space-between;
+}
+
+/* ======== CELL STRIP ======== */
+#cell-strip-label {
+    font-size: 11px;
+    color: var(--dim2);
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+.cell-thumb {
+    width: 56px;
+    height: 56px;
+    border-radius: 4px;
+    border: 2px solid var(--border);
+    background: repeating-conic-gradient(#2a2a35 0% 25%, #222230 0% 50%) 0 0 / 8px 8px;
+    cursor: pointer;
+    overflow: hidden;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: border-color 0.1s;
+    position: relative;
+}
+.cell-thumb:hover { border-color: var(--dim); }
+.cell-thumb.selected { border-color: var(--accent); box-shadow: 0 0 8px rgba(80,180,255,0.3); }
+.cell-thumb.assigned::after {
+    content: '';
+    position: absolute;
+    bottom: 2px;
+    right: 2px;
+    width: 8px;
+    height: 8px;
+    background: var(--success);
+    border-radius: 50%;
+    border: 1px solid var(--panel);
+}
+.cell-thumb canvas {
+    max-width: 100%;
+    max-height: 100%;
+    image-rendering: pixelated;
+}
+.cell-thumb .cell-idx {
+    position: absolute;
+    top: 1px;
+    left: 3px;
+    font-size: 9px;
+    color: var(--dim2);
+}
+
+/* ======== MODAL / DIALOG ======== */
+.modal-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.6);
+    z-index: 100;
+    align-items: center;
+    justify-content: center;
+}
+.modal-overlay.visible { display: flex; }
+.modal {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px;
+    min-width: 300px;
+    max-width: 500px;
+}
+.modal h2 {
+    font-size: 16px;
+    color: var(--accent);
+    margin-bottom: 12px;
+}
+.modal .shortcuts-grid {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 4px 12px;
+    font-size: 12px;
+}
+.modal .shortcuts-grid kbd {
+    background: var(--panel2);
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    padding: 1px 5px;
+    font-family: inherit;
+    color: var(--accent);
+    text-align: center;
+}
+</style>
+</head>
+<body>
+<div id="app">
+    <!-- ======== HEADER ======== -->
+    <div id="header">
+        <h1>SPRITE ASSIGNMENT EDITOR</h1>
+        <div class="actions">
+            <button class="btn primary" id="btn-open" title="Open sprite sheet (O)">Open Sheet</button>
+            <button class="btn" id="btn-load-json" title="Load assignments JSON (L)">Load Assignments</button>
+            <div class="tool-sep"></div>
+            <button class="btn success" id="btn-save" title="Save assignments JSON (S)">Save</button>
+            <button class="btn" id="btn-export" title="Export individual PNGs (E)">Export PNGs</button>
+            <div class="tool-sep"></div>
+            <button class="btn" id="btn-help" title="Keyboard shortcuts (?)">?</button>
+        </div>
+    </div>
+
+    <!-- ======== TOOLBAR ======== -->
+    <div id="toolbar">
+        <div class="tool-group">
+            <label>Mode:</label>
+            <select id="grid-mode">
+                <option value="grid">Grid</option>
+                <option value="draw">Draw Dividers</option>
+            </select>
+        </div>
+        <div class="tool-group">
+            <label>BG:</label>
+            <select id="bg-mode">
+                <option value="raw">Raw</option>
+                <option value="auto" selected>Auto Detect</option>
+                <option value="green">Green Key</option>
+                <option value="custom">Custom Color</option>
+            </select>
+        </div>
+        <div class="tool-group">
+            <label>Cols:</label>
+            <input type="number" id="grid-cols" value="3" min="1" max="20">
+        </div>
+        <div class="tool-group">
+            <label>Rows:</label>
+            <input type="number" id="grid-rows" value="3" min="1" max="20">
+        </div>
+        <div class="tool-sep"></div>
+        <div class="tool-group">
+            <label>Tolerance:</label>
+            <input type="range" id="bg-tolerance" min="0" max="100" value="40">
+            <span id="tol-val" style="font-size:11px;color:var(--dim);width:24px">40</span>
+        </div>
+        <div class="tool-group">
+            <label>Border Removal:</label>
+            <button class="btn small active" id="btn-border-toggle">ON</button>
+        </div>
+        <div class="tool-group" id="custom-color-group" style="display:none">
+            <label>BG Color:</label>
+            <input type="color" id="custom-bg-color" value="#00ff00" style="width:28px;height:22px;padding:0;border:1px solid var(--border)">
+            <button class="btn small" id="btn-eyedropper" title="Pick color from sheet">Eyedropper</button>
+        </div>
+        <div class="tool-sep"></div>
+        <div class="tool-group" id="divider-tools" style="display:none">
+            <span id="divider-count" style="color:#ffdc3c;font-size:11px;margin-right:4px">0 lines</span>
+            <button class="btn small" id="btn-add-h" title="Or just click on the sheet">+ H Line</button>
+            <button class="btn small" id="btn-add-v" title="Or just click on the sheet">+ V Line</button>
+            <button class="btn small danger" id="btn-clear-dividers">Clear All</button>
+        </div>
+        <div class="tool-group">
+            <button class="btn small" id="btn-before-after">Show Raw</button>
+        </div>
+    </div>
+
+    <!-- ======== MAIN CONTENT ======== -->
+    <div id="main">
+        <div id="sheet-panel">
+            <canvas id="sheet-canvas"></canvas>
+            <div id="drop-overlay">Drop sprite sheet here</div>
+            <div class="empty-state" id="empty-state">
+                <div class="icon">&#9638;</div>
+                <p>No sprite sheet loaded</p>
+                <button class="btn primary" onclick="document.getElementById('btn-open').click()">Open Sprite Sheet</button>
+                <p style="font-size:12px">or drag & drop a PNG file here</p>
+            </div>
+            <div class="hint" id="sheet-hint"></div>
+            <div class="zoom-info" id="zoom-info"></div>
+        </div>
+
+        <div id="preview-panel">
+            <div class="preview-section">
+                <h3>Cell Preview</h3>
+                <div id="cell-preview-wrap">
+                    <canvas id="cell-preview-canvas"></canvas>
+                </div>
+                <div class="preview-info" id="cell-info"></div>
+            </div>
+            <div class="preview-section">
+                <h3>Game Preview</h3>
+                <div id="game-preview-wrap">
+                    <canvas id="game-preview-canvas"></canvas>
+                </div>
+                <div class="preview-info" id="game-info"></div>
+            </div>
+            <div id="assign-section" class="preview-section">
+                <h3>Assignment</h3>
+                <div class="assign-row">
+                    <button class="btn success small" id="btn-assign" title="Assign selected cell to selected enemy (A)">Assign</button>
+                    <button class="btn danger small" id="btn-unassign" title="Remove assignment (D)">Unassign</button>
+                    <button class="btn small" id="btn-auto-assign" title="Auto-assign cells to enemies sequentially">Auto Assign</button>
+                </div>
+                <div id="assign-status" style="font-size:11px;color:var(--dim);margin-top:4px"></div>
+            </div>
+        </div>
+
+        <div id="enemy-panel">
+            <div id="enemy-header">
+                <h3>Enemy Classes</h3>
+                <input type="text" id="enemy-search" placeholder="Search enemies...">
+            </div>
+            <div id="enemy-list"></div>
+            <div id="enemy-stats"></div>
+        </div>
+    </div>
+
+    <!-- ======== CELL STRIP ======== -->
+    <div id="cell-strip">
+        <span id="cell-strip-label">Cells (0):</span>
+    </div>
+
+    <!-- ======== STATUS BAR ======== -->
+    <div id="status-bar">
+        <span id="status-msg">Ready</span>
+        <span style="margin-left:auto" id="status-file"></span>
+    </div>
+</div>
+
+<!-- Hidden file inputs -->
+<input type="file" id="file-input" accept="image/*" style="display:none">
+<input type="file" id="json-input" accept=".json" style="display:none">
+
+<!-- Help Modal -->
+<div class="modal-overlay" id="help-modal">
+    <div class="modal">
+        <h2>Keyboard Shortcuts</h2>
+        <div class="shortcuts-grid">
+            <kbd>O</kbd><span>Open sprite sheet</span>
+            <kbd>L</kbd><span>Load assignments JSON</span>
+            <kbd>S</kbd><span>Save assignments JSON</span>
+            <kbd>E</kbd><span>Export PNGs</span>
+            <kbd>A</kbd><span>Assign selected cell to enemy</span>
+            <kbd>D</kbd><span>Unassign selected enemy</span>
+            <kbd>M</kbd><span>Cycle BG mode</span>
+            <kbd>B</kbd><span>Toggle border removal</span>
+            <kbd>G</kbd><span>Toggle grid/draw mode</span>
+            <kbd>R</kbd><span>Toggle raw/processed view</span>
+            <kbd>Left/Right</kbd><span>Select prev/next cell</span>
+            <kbd>Up/Down</kbd><span>Select prev/next enemy</span>
+            <kbd>+/-</kbd><span>Adjust tolerance</span>
+            <kbd>Scroll</kbd><span>Zoom sheet view</span>
+            <kbd>Middle Drag</kbd><span>Pan sheet view</span>
+            <kbd>Dbl Click</kbd><span>Reset zoom</span>
+            <kbd>?</kbd><span>Toggle this help</span>
+            <kbd>Esc</kbd><span>Close dialogs</span>
+        </div>
+        <div style="margin-top:16px;text-align:right">
+            <button class="btn" onclick="document.getElementById('help-modal').classList.remove('visible')">Close</button>
+        </div>
+    </div>
+</div>
+
+<script>
+// ================================================================
+// GAME DATA (embedded from settings.py)
+// ================================================================
+const ENEMY_TYPES = {
+    scout:{tier:1,name:"Scout",behavior:"rush",hp:1,speed:4.5,radius:10,armor:"UNARMORED",color:[255,80,80],unlock_wave:1,desc:"Fast rusher. No weapons."},
+    drone:{tier:1,name:"Drone",behavior:"strafe",hp:2,speed:3.5,radius:14,armor:"UNARMORED",color:[255,100,100],unlock_wave:1,desc:"Basic fighter. Shoots during strafes."},
+    interceptor:{tier:1,name:"Interceptor",behavior:"strafe",hp:2,speed:4.0,radius:12,armor:"UNARMORED",color:[255,120,80],unlock_wave:1,desc:"Agile. Flanks from the sides."},
+    sentry:{tier:1,name:"Sentry",behavior:"snipe",hp:1,speed:2.5,radius:12,armor:"UNARMORED",color:[100,200,100],unlock_wave:2,desc:"Stationary shooter. Long range."},
+    swarm_drone:{tier:1,name:"Swarm Drone",behavior:"swarm",hp:1,speed:4.5,radius:6,armor:"UNARMORED",color:[200,200,100],unlock_wave:2,desc:"Tiny. Spawns in packs of 4."},
+    bomber:{tier:1,name:"Bomber",behavior:"bomb",hp:3,speed:2.0,radius:16,armor:"UNARMORED",color:[255,160,50],unlock_wave:3,desc:"Slow. Explodes on death for 80px."},
+    seeker:{tier:1,name:"Seeker",behavior:"rush",hp:1,speed:5.0,radius:8,armor:"UNARMORED",color:[255,50,50],unlock_wave:3,desc:"Homing missile on legs. Suicidal."},
+    grunt:{tier:1,name:"Grunt",behavior:"orbit",hp:4,speed:2.5,radius:18,armor:"UNARMORED",color:[200,80,60],unlock_wave:4,desc:"Tough soldier. Orbits and shoots."},
+    probe:{tier:1,name:"Probe",behavior:"swarm",hp:1,speed:3.5,radius:8,armor:"UNARMORED",color:[150,200,255],unlock_wave:4,desc:"Scanning probe. Drops data on death."},
+    raider:{tier:1,name:"Raider",behavior:"strafe",hp:3,speed:3.8,radius:14,armor:"UNARMORED",color:[255,140,80],unlock_wave:5,desc:"Aggressive. Fast strafe attacks."},
+    shield_bearer:{tier:2,name:"Shield Bearer",behavior:"orbit",hp:6,speed:2.0,radius:20,armor:"SHIELDED",color:[80,180,255],unlock_wave:6,desc:"Energy shields. Requires energy weapons."},
+    phantom:{tier:2,name:"Phantom",behavior:"teleport",hp:3,speed:2.0,radius:14,armor:"SHIELDED",color:[100,150,255],unlock_wave:6,desc:"Teleports. Fires after blinking."},
+    heavy_drone:{tier:2,name:"Heavy Drone",behavior:"strafe",hp:5,speed:3.0,radius:16,armor:"UNARMORED",color:[255,130,100],unlock_wave:6,desc:"Tougher drone. Burst fire."},
+    cloaker:{tier:2,name:"Cloaker",behavior:"teleport",hp:2,speed:3.5,radius:12,armor:"UNARMORED",color:[100,100,140],unlock_wave:7,desc:"Invisible until close. Ambush attacks."},
+    enforcer:{tier:2,name:"Enforcer",behavior:"orbit",hp:8,speed:2.0,radius:22,armor:"UNARMORED",color:[200,100,60],unlock_wave:7,desc:"Heavy trooper. Slow but hits hard."},
+    swarm_alpha:{tier:2,name:"Swarm Alpha",behavior:"swarm",hp:2,speed:5.0,radius:8,armor:"SWARM",color:[180,255,80],unlock_wave:8,desc:"Fast swarm unit. Spawns in packs."},
+    sniper:{tier:2,name:"Sniper",behavior:"snipe",hp:2,speed:2.5,radius:12,armor:"UNARMORED",color:[50,255,100],unlock_wave:8,desc:"Long-range precision shots."},
+    charger:{tier:2,name:"Charger",behavior:"rush",hp:6,speed:4.5,radius:18,armor:"UNARMORED",color:[255,80,40],unlock_wave:9,desc:"Bull rush. High HP, rams you."},
+    pulse_mine:{tier:2,name:"Pulse Mine",behavior:"bomb",hp:2,speed:1.5,radius:14,armor:"SHIELDED",color:[150,180,255],unlock_wave:9,desc:"Shielded bomb. EMP on death."},
+    marauder:{tier:2,name:"Marauder",behavior:"strafe",hp:5,speed:3.5,radius:16,armor:"UNARMORED",color:[255,160,100],unlock_wave:10,desc:"Pirate. Steals credits on hit."},
+    juggernaut:{tier:3,name:"Juggernaut",behavior:"tank",hp:20,speed:1.0,radius:32,armor:"ARMORED",color:[200,140,50],unlock_wave:11,desc:"Massive armored brute. Tri-shot."},
+    aegis:{tier:3,name:"Aegis",behavior:"tank",hp:15,speed:1.2,radius:26,armor:"SHIELDED",color:[80,160,255],unlock_wave:11,desc:"Shield tank. Absorbs energy."},
+    wraith:{tier:3,name:"Wraith",behavior:"teleport",hp:4,speed:3.0,radius:14,armor:"SHIELDED",color:[160,120,255],unlock_wave:12,desc:"Phase-shifting hunter. Hard to hit."},
+    splitter:{tier:3,name:"Splitter",behavior:"rush",hp:6,speed:3.0,radius:18,armor:"UNARMORED",color:[200,255,100],unlock_wave:12,desc:"Splits into 2 smaller copies on death."},
+    assassin:{tier:3,name:"Assassin",behavior:"teleport",hp:3,speed:4.0,radius:11,armor:"UNARMORED",color:[180,50,50],unlock_wave:13,desc:"Blinks behind you. Backstab damage."},
+    goliath:{tier:3,name:"Goliath",behavior:"tank",hp:25,speed:0.8,radius:35,armor:"ARMORED",color:[220,160,50],unlock_wave:13,desc:"Walking fortress. Tri-spread shots."},
+    infestor:{tier:3,name:"Infestor",behavior:"orbit",hp:8,speed:2.0,radius:16,armor:"SWARM",color:[100,200,50],unlock_wave:14,desc:"Spawns ticks on death. Avoid up close."},
+    artillery:{tier:3,name:"Artillery",behavior:"snipe",hp:5,speed:1.5,radius:18,armor:"ARMORED",color:[255,180,80],unlock_wave:14,desc:"Long-range AoE bombardment."},
+    tick:{tier:3,name:"Tick",behavior:"swarm",hp:1,speed:5.5,radius:8,armor:"ARMORED",color:[220,160,50],unlock_wave:14,desc:"Tiny armored. Hard to hit."},
+    berserker_e:{tier:3,name:"Berserker",behavior:"rush",hp:10,speed:4.0,radius:20,armor:"UNARMORED",color:[255,50,0],unlock_wave:15,desc:"Enrages at low HP. Speed doubles."},
+    revenant:{tier:4,name:"Revenant",behavior:"teleport",hp:8,speed:3.5,radius:16,armor:"SHIELDED",color:[180,100,255],unlock_wave:16,desc:"Undying. Revives once at 50% HP."},
+    colossus:{tier:4,name:"Colossus",behavior:"tank",hp:40,speed:0.6,radius:40,armor:"ARMORED",color:[180,160,120],unlock_wave:16,desc:"Enormous. Quad-spread shots."},
+    swarmer:{tier:4,name:"Swarmer",behavior:"swarm",hp:1,speed:5.5,radius:6,armor:"SWARM",color:[100,200,80],unlock_wave:16,desc:"Micro-unit. Spawns in huge packs."},
+    nexus:{tier:4,name:"Nexus",behavior:"orbit",hp:12,speed:1.5,radius:22,armor:"SHIELDED",color:[100,180,255],unlock_wave:17,desc:"Shields nearby allies. Priority target."},
+    stalker:{tier:4,name:"Stalker",behavior:"snipe",hp:4,speed:3.0,radius:13,armor:"UNARMORED",color:[140,60,60],unlock_wave:17,desc:"Cloaked sniper. Appears only to fire."},
+    hive_carrier:{tier:4,name:"Hive Carrier",behavior:"orbit",hp:18,speed:1.2,radius:28,armor:"SWARM",color:[80,180,60],unlock_wave:18,desc:"Spawns swarmers every 3 seconds."},
+    plasma_knight:{tier:4,name:"Plasma Knight",behavior:"strafe",hp:12,speed:3.0,radius:18,armor:"SHIELDED",color:[50,200,255],unlock_wave:18,desc:"Shield + sword. Melee rush combos."},
+    demolisher:{tier:4,name:"Demolisher",behavior:"bomb",hp:15,speed:2.0,radius:24,armor:"ARMORED",color:[255,100,30],unlock_wave:19,desc:"Armored bomber. Huge explosion radius."},
+    voidwalker:{tier:4,name:"Voidwalker",behavior:"teleport",hp:6,speed:3.5,radius:14,armor:"UNARMORED",color:[150,50,200],unlock_wave:19,desc:"Warps through dimensions. Unpredictable."},
+    brute:{tier:4,name:"Brute",behavior:"tank",hp:16,speed:1.5,radius:28,armor:"UNARMORED",color:[200,50,50],unlock_wave:20,desc:"Heavy hitter. Slow and relentless."},
+    dreadnought:{tier:5,name:"Dreadnought",behavior:"tank",hp:50,speed:0.5,radius:45,armor:"ARMORED",color:[150,130,100],unlock_wave:21,desc:"Massive war machine. Mini-boss HP."},
+    templar:{tier:5,name:"Templar",behavior:"strafe",hp:15,speed:3.5,radius:18,armor:"SHIELDED",color:[255,220,100],unlock_wave:21,desc:"Elite shield knight. Reflects shots."},
+    lich:{tier:5,name:"Lich",behavior:"orbit",hp:20,speed:1.5,radius:20,armor:"UNARMORED",color:[120,255,80],unlock_wave:22,desc:"Resurrects nearby dead enemies."},
+    judicator:{tier:5,name:"Judicator",behavior:"snipe",hp:8,speed:2.5,radius:16,armor:"ARMORED",color:[255,200,80],unlock_wave:22,desc:"Fires explosive rounds. AoE sniper."},
+    phase_lord:{tier:5,name:"Phase Lord",behavior:"teleport",hp:12,speed:4.0,radius:16,armor:"SHIELDED",color:[200,150,255],unlock_wave:23,desc:"Master teleporter. Blinks rapidly."},
+    hive_queen:{tier:5,name:"Hive Queen",behavior:"orbit",hp:30,speed:1.0,radius:30,armor:"SWARM",color:[80,220,50],unlock_wave:23,desc:"Constantly spawns minions."},
+    annihilator:{tier:5,name:"Annihilator",behavior:"strafe",hp:25,speed:2.5,radius:24,armor:"ARMORED",color:[255,50,30],unlock_wave:24,desc:"Heavy weapons platform. Spread fire."},
+    shadow:{tier:5,name:"Shadow",behavior:"teleport",hp:5,speed:5.0,radius:10,armor:"UNARMORED",color:[60,40,80],unlock_wave:24,desc:"Nearly invisible. Lightning-fast."},
+    omega_drone:{tier:5,name:"Omega Drone",behavior:"strafe",hp:18,speed:3.0,radius:20,armor:"SHIELDED",color:[255,100,200],unlock_wave:25,desc:"Ultimate combat drone. All weapons."},
+    harbinger:{tier:5,name:"Harbinger",behavior:"orbit",hp:35,speed:1.2,radius:34,armor:"ARMORED",color:[200,180,220],unlock_wave:25,desc:"Herald of doom. Buffs all nearby."},
+    pirate_cutlass:{tier:5,name:"Cutlass Jack",behavior:"rush",hp:18,speed:4.5,radius:22,armor:"UNARMORED",color:[220,50,60],unlock_wave:99,desc:"Ramming berserker. No guns, all speed."},
+    pirate_gunner:{tier:5,name:"Iron Mags",behavior:"strafe",hp:22,speed:3.2,radius:22,armor:"SHIELDED",color:[255,120,80],unlock_wave:99,desc:"Burst-fire strafing gunner. Shielded."},
+    pirate_sniper:{tier:5,name:"Dead-Eye Voss",behavior:"snipe",hp:14,speed:2.5,radius:20,armor:"UNARMORED",color:[180,140,60],unlock_wave:99,desc:"Long-range precision. Deadly at distance."},
+    pirate_bomber:{tier:5,name:"Boom Betty",behavior:"bomb",hp:25,speed:2.0,radius:24,armor:"ARMORED",color:[255,160,50],unlock_wave:99,desc:"Explosive kamikaze. Huge blast radius."},
+    pirate_ghost:{tier:5,name:"Shade Wrynn",behavior:"teleport",hp:16,speed:3.5,radius:20,armor:"SHIELDED",color:[150,80,200],unlock_wave:99,desc:"Blink ambusher. Appears, fires, vanishes."},
+    pirate_tank:{tier:5,name:"Big Hank",behavior:"tank",hp:35,speed:1.5,radius:28,armor:"ARMORED",color:[200,80,80],unlock_wave:99,desc:"Slow heavy. Spread-fire, massive HP."},
+};
+
+const PIRATE_VARIANTS = ["pirate_cutlass","pirate_gunner","pirate_sniper","pirate_bomber","pirate_ghost","pirate_tank"];
+
+const BOSS_TYPES = {
+    "Sentinel":{wave:5,armor:"SHIELDED",color:[80,180,255],desc:"Ancient Shield Nexus"},
+    "Ironclad":{wave:10,armor:"ARMORED",color:[255,140,50],desc:"Indestructible War Engine"},
+    "Wraith Queen":{wave:15,armor:"UNARMORED",color:[160,120,255],desc:"Phantom Matriarch"},
+    "Hive Mind":{wave:20,armor:"SWARM",color:[100,200,80],desc:"Living Superorganism"},
+    "Overlord":{wave:25,armor:"SHIELDED",color:[255,50,255],desc:"Supreme Fleet Commander"},
+    "Void Reaver":{wave:30,armor:"UNARMORED",color:[100,50,200],desc:"Dimensional Predator"},
+    "Storm Titan":{wave:35,armor:"SHIELDED",color:[50,200,255],desc:"Living Thunderstorm"},
+    "Plague Mother":{wave:40,armor:"SWARM",color:[120,200,50],desc:"Parasitic Hive Queen"},
+    "Siege Breaker":{wave:45,armor:"ARMORED",color:[200,180,100],desc:"Unstoppable Siege Engine"},
+    "Dark Archon":{wave:50,armor:"SHIELDED",color:[200,100,255],desc:"Psionic Nightmare"},
+    "Crimson Warden":{wave:55,armor:"ARMORED",color:[255,60,60],desc:"Blood-Forged Fortress"},
+    "Null Wyrm":{wave:60,armor:"UNARMORED",color:[40,40,80],desc:"Cosmic Void Serpent"},
+    "Omega Construct":{wave:65,armor:"SHIELDED",color:[255,200,255],desc:"Perfected War Machine"},
+    "Entropy Lord":{wave:70,armor:"SWARM",color:[150,255,200],desc:"Avatar of Chaos"},
+    "Primordial":{wave:75,armor:"SHIELDED",color:[255,255,200],desc:"The First and Last Enemy"},
+};
+
+const TIER_COLORS = {1:[180,255,180],2:[180,220,255],3:[255,220,130],4:[255,160,100],5:[255,100,100]};
+// Default border colors (overridden by master_sheet config from sprite_assignments.json)
+const DEFAULT_BORDER_COLOR = [139,60,25];
+const DEFAULT_BORDER_TOLERANCE = 45;
+
+// ================================================================
+// UTILITIES
+// ================================================================
+function colorMatch(r, g, b, target, tol) {
+    return Math.abs(r-target[0])<=tol && Math.abs(g-target[1])<=tol && Math.abs(b-target[2])<=tol;
+}
+
+function setStatus(msg) {
+    document.getElementById('status-msg').textContent = msg;
+}
+
+function rgbStr(c) { return `rgb(${c[0]},${c[1]},${c[2]})`; }
+
+// ================================================================
+// BACKGROUND REMOVAL ENGINE
+// ================================================================
+const BGRemover = {
+    detectColors(imageData, scanRows=3, bucketSize=16, topN=2) {
+        const {data,width,height} = imageData;
+        const rows = Math.min(scanRows, height);
+        const buckets = {};
+        for (let y=0; y<rows; y++) {
+            for (let x=0; x<width; x++) {
+                const i=(y*width+x)*4;
+                const r=data[i],g=data[i+1],b=data[i+2],a=data[i+3];
+                if (a<10) continue;
+                const kr=Math.floor(r/bucketSize)*bucketSize;
+                const kg=Math.floor(g/bucketSize)*bucketSize;
+                const kb=Math.floor(b/bucketSize)*bucketSize;
+                const key=`${kr},${kg},${kb}`;
+                if (!buckets[key]) buckets[key]={count:0,r:0,g:0,b:0};
+                buckets[key].count++;
+                buckets[key].r+=r; buckets[key].g+=g; buckets[key].b+=b;
+            }
+        }
+        return Object.values(buckets)
+            .sort((a,b)=>b.count-a.count)
+            .slice(0,topN)
+            .map(b=>[Math.floor(b.r/b.count),Math.floor(b.g/b.count),Math.floor(b.b/b.count)]);
+    },
+
+    removeColors(imageData, colors, tolerance) {
+        const d=imageData.data;
+        for (let i=0;i<d.length;i+=4) {
+            for (const c of colors) {
+                if (Math.abs(d[i]-c[0])<=tolerance && Math.abs(d[i+1]-c[1])<=tolerance && Math.abs(d[i+2]-c[2])<=tolerance) {
+                    d[i+3]=0; break;
+                }
+            }
+        }
+    },
+
+    removeGreen(imageData, margin=80) {
+        const d=imageData.data;
+        for (let i=0;i<d.length;i+=4) {
+            if (d[i+1]>100 && (d[i+1]-d[i])>margin && (d[i+1]-d[i+2])>margin) d[i+3]=0;
+        }
+    },
+
+    removeBorder(imageData, borderColor=DEFAULT_BORDER_COLOR, tolerance=DEFAULT_BORDER_TOLERANCE) {
+        this.removeColors(imageData, [borderColor], tolerance);
+    },
+
+    processCell(cellCanvas, bgMode, tolerance, borderRemoval, customBGColor=null, borderColor=null, borderTolerance=null) {
+        const ctx = cellCanvas.getContext('2d');
+        const imgData = ctx.getImageData(0, 0, cellCanvas.width, cellCanvas.height);
+        if (bgMode === 'auto') {
+            const bgColors = this.detectColors(imgData);
+            if (bgColors.length) this.removeColors(imgData, bgColors, tolerance);
+        } else if (bgMode === 'green') {
+            this.removeColors(imgData, [[0,255,0]], tolerance);
+            this.removeGreen(imgData, 80);
+        } else if (bgMode === 'custom' && customBGColor) {
+            this.removeColors(imgData, [customBGColor], tolerance);
+        }
+        if (borderRemoval) {
+            this.removeBorder(imgData, borderColor || DEFAULT_BORDER_COLOR, borderTolerance || DEFAULT_BORDER_TOLERANCE);
+        }
+        ctx.putImageData(imgData, 0, 0);
+    },
+
+    isEmpty(canvas) {
+        const ctx = canvas.getContext('2d');
+        const d = ctx.getImageData(0,0,canvas.width,canvas.height).data;
+        let count = 0;
+        for (let i=3; i<d.length; i+=4) { if (d[i]>10) count++; }
+        return count < 4;
+    },
+
+    cropToContent(canvas, padding=1) {
+        const ctx = canvas.getContext('2d');
+        const d = ctx.getImageData(0,0,canvas.width,canvas.height);
+        const w=canvas.width, h=canvas.height;
+        let minX=w, minY=h, maxX=0, maxY=0;
+        for (let y=0;y<h;y++) {
+            for (let x=0;x<w;x++) {
+                if (d.data[(y*w+x)*4+3]>10) {
+                    if (x<minX) minX=x; if (y<minY) minY=y;
+                    if (x>maxX) maxX=x; if (y>maxY) maxY=y;
+                }
+            }
+        }
+        if (maxX<minX) return canvas;
+        minX=Math.max(0,minX-padding); minY=Math.max(0,minY-padding);
+        maxX=Math.min(w-1,maxX+padding); maxY=Math.min(h-1,maxY+padding);
+        const cw=maxX-minX+1, ch=maxY-minY+1;
+        const cropped=document.createElement('canvas');
+        cropped.width=cw; cropped.height=ch;
+        cropped.getContext('2d').drawImage(canvas,minX,minY,cw,ch,0,0,cw,ch);
+        return cropped;
+    }
+};
+
+// ================================================================
+// MAIN APPLICATION
+// ================================================================
+class SpriteEditor {
+    constructor() {
+        // State
+        this.sheetImage = null;
+        this.sheetFileName = '';
+        this.cells = []; // [{row, col, canvas, raw}]
+        this.selectedCell = -1;
+        this.selectedEnemy = -1;
+        this.assignments = {};
+        this.bossAssignments = {};
+
+        // Grid settings
+        this.gridMode = 'grid';
+        this.cols = 3;
+        this.rows = 3;
+        this.bgMode = 'auto';
+        this.tolerance = 40;
+        this.borderRemoval = true;
+        this.customBGColor = [0, 255, 0];
+        this.showRaw = false;
+
+        // Draw mode dividers (in sheet pixel coords)
+        this.hDividers = [];
+        this.vDividers = [];
+        this.dividerMode = null; // 'h' or 'v' or null
+        this.draggingDivider = null; // {type:'h'|'v', index}
+
+        // Zoom/Pan
+        this.zoom = 1;
+        this.panX = 0;
+        this.panY = 0;
+        this.isPanning = false;
+        this.panStart = {x:0, y:0};
+
+        // Eyedropper
+        this.eyedropperActive = false;
+
+        // Canvas refs
+        this.sheetCanvas = document.getElementById('sheet-canvas');
+        this.sheetCtx = this.sheetCanvas.getContext('2d');
+        this.cellPreviewCanvas = document.getElementById('cell-preview-canvas');
+        this.gamePreviewCanvas = document.getElementById('game-preview-canvas');
+
+        // Server mode: true when served from sprite_editor_server.py
+        this.serverMode = location.protocol === 'http:' && location.port;
+        this.serverSheets = []; // full relative paths from /api/sheets
+
+        // Enemy list (built from game data)
+        this.enemyList = this._buildEnemyList();
+
+        // Initialize
+        this._setupEventListeners();
+        this._renderEnemyList();
+        this._resizeCanvas();
+        this._renderSheetView();
+        this._updateStats();
+
+        window.addEventListener('resize', () => {
+            this._resizeCanvas();
+            this._renderSheetView();
+        });
+
+        // Auto-load assignments and sheet list from server on startup
+        if (this.serverMode) {
+            this._loadAssignmentsFromServer();
+            this._loadServerSheetList();
+        }
+    }
+
+    // ============================================================
+    // SERVER API HELPERS
+    // ============================================================
+    async _apiGet(path) {
+        const resp = await fetch(path);
+        if (!resp.ok) throw new Error(`${resp.status} ${resp.statusText}`);
+        return resp.json();
+    }
+
+    async _apiPost(path, data) {
+        const resp = await fetch(path, {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify(data)
+        });
+        if (!resp.ok) throw new Error(`${resp.status} ${resp.statusText}`);
+        return resp.json();
+    }
+
+    async _loadAssignmentsFromServer() {
+        try {
+            const data = await this._apiGet('/api/assignments');
+            this.assignments = data.assignments || {};
+            this.bossAssignments = data.boss_assignments || {};
+            const total = Object.keys(this.assignments).length + Object.keys(this.bossAssignments).length;
+            setStatus(`Auto-loaded ${total} assignments from server`);
+            this._renderEnemyList();
+            this._renderCellStrip();
+            this._renderSheetView();
+            this._renderGamePreview();
+            this._updateStats();
+        } catch (e) {
+            // Server not available or no file, that's fine
+        }
+    }
+
+    async _loadServerSheetList() {
+        try {
+            const data = await this._apiGet('/api/sheets');
+            this.serverSheets = data.sheets || [];
+        } catch (e) {
+            this.serverSheets = [];
+        }
+    }
+
+    /**
+     * Match a bare filename against known server sheets to get the full relative path.
+     * Returns the full relative path if found, otherwise returns the bare filename.
+     */
+    _resolveSheetPath(bareFilename) {
+        if (!this.serverSheets.length) return bareFilename;
+        // If it already looks like a full path, keep it
+        if (bareFilename.includes('/')) return bareFilename;
+        // Search server sheets for a match by filename
+        const match = this.serverSheets.find(
+            s => s.endsWith('/' + bareFilename) || s === bareFilename
+        );
+        return match || bareFilename;
+    }
+
+    // ============================================================
+    // ENEMY LIST DATA
+    // ============================================================
+    _buildEnemyList() {
+        const list = [];
+        for (let tier = 1; tier <= 5; tier++) {
+            const enemies = Object.entries(ENEMY_TYPES)
+                .filter(([k,v]) => v.tier === tier && !PIRATE_VARIANTS.includes(k))
+                .sort((a,b) => a[1].unlock_wave - b[1].unlock_wave);
+            for (const [key, val] of enemies) {
+                list.push({key, name:val.name, behavior:val.behavior, category:`TIER ${tier}`,
+                    tier, radius:val.radius, armor:val.armor, color:val.color, desc:val.desc, isBoss:false});
+            }
+        }
+        for (const key of PIRATE_VARIANTS) {
+            const val = ENEMY_TYPES[key];
+            if (val) list.push({key, name:val.name, behavior:val.behavior, category:'PIRATES',
+                tier:5, radius:val.radius, armor:val.armor, color:val.color, desc:val.desc, isBoss:false});
+        }
+        const bossKeys = Object.keys(BOSS_TYPES).sort((a,b) => BOSS_TYPES[a].wave - BOSS_TYPES[b].wave);
+        for (const key of bossKeys) {
+            const val = BOSS_TYPES[key];
+            list.push({key, name:key, behavior:val.armor, category:'BOSSES',
+                tier:0, radius:48, armor:val.armor, color:val.color, desc:val.desc, isBoss:true});
+        }
+        return list;
+    }
+
+    // ============================================================
+    // EVENT LISTENERS
+    // ============================================================
+    _setupEventListeners() {
+        // File inputs
+        const fileInput = document.getElementById('file-input');
+        const jsonInput = document.getElementById('json-input');
+        document.getElementById('btn-open').addEventListener('click', () => fileInput.click());
+        document.getElementById('btn-load-json').addEventListener('click', () => jsonInput.click());
+        fileInput.addEventListener('change', e => this._loadSheet(e.target.files[0]));
+        jsonInput.addEventListener('change', e => this._loadAssignmentsFile(e.target.files[0]));
+
+        // Action buttons
+        document.getElementById('btn-save').addEventListener('click', () => this._saveAssignments());
+        document.getElementById('btn-export').addEventListener('click', () => this._exportPNGs());
+        document.getElementById('btn-assign').addEventListener('click', () => this._assignCurrent());
+        document.getElementById('btn-unassign').addEventListener('click', () => this._unassignCurrent());
+        document.getElementById('btn-auto-assign').addEventListener('click', () => this._autoAssign());
+        document.getElementById('btn-help').addEventListener('click', () => {
+            document.getElementById('help-modal').classList.toggle('visible');
+        });
+
+        // Toolbar controls
+        document.getElementById('grid-mode').addEventListener('change', e => {
+            this.gridMode = e.target.value;
+            document.getElementById('divider-tools').style.display = this.gridMode === 'draw' ? 'flex' : 'none';
+            this._extractCells();
+        });
+        document.getElementById('bg-mode').addEventListener('change', e => {
+            this.bgMode = e.target.value;
+            document.getElementById('custom-color-group').style.display = this.bgMode === 'custom' ? 'flex' : 'none';
+            this._extractCells();
+        });
+        document.getElementById('grid-cols').addEventListener('change', e => {
+            this.cols = Math.max(1, parseInt(e.target.value) || 1);
+            this._extractCells();
+        });
+        document.getElementById('grid-rows').addEventListener('change', e => {
+            this.rows = Math.max(1, parseInt(e.target.value) || 1);
+            this._extractCells();
+        });
+        const tolSlider = document.getElementById('bg-tolerance');
+        tolSlider.addEventListener('input', e => {
+            this.tolerance = parseInt(e.target.value);
+            document.getElementById('tol-val').textContent = this.tolerance;
+        });
+        tolSlider.addEventListener('change', () => this._extractCells());
+
+        document.getElementById('btn-border-toggle').addEventListener('click', e => {
+            this.borderRemoval = !this.borderRemoval;
+            e.target.textContent = this.borderRemoval ? 'ON' : 'OFF';
+            e.target.classList.toggle('active', this.borderRemoval);
+            this._extractCells();
+        });
+        document.getElementById('custom-bg-color').addEventListener('change', e => {
+            const hex = e.target.value;
+            this.customBGColor = [parseInt(hex.slice(1,3),16), parseInt(hex.slice(3,5),16), parseInt(hex.slice(5,7),16)];
+            this._extractCells();
+        });
+        document.getElementById('btn-before-after').addEventListener('click', e => {
+            this.showRaw = !this.showRaw;
+            e.target.textContent = this.showRaw ? 'Show Processed' : 'Show Raw';
+            this._renderCellStrip();
+            this._renderCellPreview();
+            this._renderSheetView();
+        });
+        document.getElementById('btn-eyedropper').addEventListener('click', () => {
+            this.eyedropperActive = !this.eyedropperActive;
+            this.sheetCanvas.style.cursor = this.eyedropperActive ? 'copy' : 'crosshair';
+            setStatus(this.eyedropperActive ? 'Click on sheet to pick background color' : 'Ready');
+        });
+
+        // Divider tools
+        document.getElementById('btn-add-h').addEventListener('click', () => { this.dividerMode = 'h'; setStatus('Click on sheet to place horizontal divider'); });
+        document.getElementById('btn-add-v').addEventListener('click', () => { this.dividerMode = 'v'; setStatus('Click on sheet to place vertical divider'); });
+        document.getElementById('btn-clear-dividers').addEventListener('click', () => {
+            this.hDividers = []; this.vDividers = [];
+            this._extractCells();
+            setStatus('Cleared all dividers');
+        });
+
+        // Enemy search
+        document.getElementById('enemy-search').addEventListener('input', () => this._renderEnemyList());
+
+        // Sheet canvas events
+        this.sheetCanvas.addEventListener('mousedown', e => this._onSheetMouseDown(e));
+        this.sheetCanvas.addEventListener('mousemove', e => this._onSheetMouseMove(e));
+        this.sheetCanvas.addEventListener('mouseup', e => this._onSheetMouseUp(e));
+        this.sheetCanvas.addEventListener('wheel', e => this._onSheetWheel(e));
+        this.sheetCanvas.addEventListener('dblclick', () => this._resetZoom());
+        this.sheetCanvas.addEventListener('contextmenu', e => { e.preventDefault(); this._onSheetRightClick(e); });
+        this.sheetCanvas.addEventListener('mouseleave', () => { this._drawModeHover = null; this._renderSheetView(); });
+
+        // Drag and drop
+        const sheetPanel = document.getElementById('sheet-panel');
+        sheetPanel.addEventListener('dragover', e => { e.preventDefault(); sheetPanel.classList.add('drag-over'); });
+        sheetPanel.addEventListener('dragleave', () => sheetPanel.classList.remove('drag-over'));
+        sheetPanel.addEventListener('drop', e => {
+            e.preventDefault();
+            sheetPanel.classList.remove('drag-over');
+            const file = e.dataTransfer.files[0];
+            if (file && file.type.startsWith('image/')) this._loadSheet(file);
+        });
+
+        // Keyboard shortcuts
+        document.addEventListener('keydown', e => this._onKeyDown(e));
+    }
+
+    // ============================================================
+    // KEYBOARD SHORTCUTS
+    // ============================================================
+    _onKeyDown(e) {
+        if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+        const key = e.key.toLowerCase();
+        switch(key) {
+            case 'o': document.getElementById('file-input').click(); break;
+            case 'l': document.getElementById('json-input').click(); break;
+            case 's': this._saveAssignments(); break;
+            case 'e': this._exportPNGs(); break;
+            case 'a': this._assignCurrent(); break;
+            case 'd': this._unassignCurrent(); break;
+            case 'g':
+                this.gridMode = this.gridMode === 'grid' ? 'draw' : 'grid';
+                document.getElementById('grid-mode').value = this.gridMode;
+                document.getElementById('divider-tools').style.display = this.gridMode === 'draw' ? 'flex' : 'none';
+                this._extractCells(); break;
+            case 'm': {
+                const modes = ['raw','auto','green','custom'];
+                this.bgMode = modes[(modes.indexOf(this.bgMode)+1)%modes.length];
+                document.getElementById('bg-mode').value = this.bgMode;
+                document.getElementById('custom-color-group').style.display = this.bgMode === 'custom' ? 'flex' : 'none';
+                this._extractCells(); break;
+            }
+            case 'b':
+                this.borderRemoval = !this.borderRemoval;
+                const btn = document.getElementById('btn-border-toggle');
+                btn.textContent = this.borderRemoval ? 'ON' : 'OFF';
+                btn.classList.toggle('active', this.borderRemoval);
+                this._extractCells(); break;
+            case 'r':
+                this.showRaw = !this.showRaw;
+                document.getElementById('btn-before-after').textContent = this.showRaw ? 'Show Processed' : 'Show Raw';
+                this._renderCellStrip(); this._renderCellPreview(); this._renderSheetView(); break;
+            case 'arrowleft':
+                if (this.cells.length) { this.selectedCell = (this.selectedCell - 1 + this.cells.length) % this.cells.length; this._onCellSelected(); } break;
+            case 'arrowright':
+                if (this.cells.length) { this.selectedCell = (this.selectedCell + 1) % this.cells.length; this._onCellSelected(); } break;
+            case 'arrowup':
+                e.preventDefault();
+                if (this.selectedEnemy > 0) { this.selectedEnemy--; this._onEnemySelected(); } break;
+            case 'arrowdown':
+                e.preventDefault();
+                if (this.selectedEnemy < this.enemyList.length-1) { this.selectedEnemy++; this._onEnemySelected(); } break;
+            case '+': case '=':
+                this.tolerance = Math.min(100, this.tolerance + 5);
+                document.getElementById('bg-tolerance').value = this.tolerance;
+                document.getElementById('tol-val').textContent = this.tolerance;
+                this._extractCells(); break;
+            case '-':
+                this.tolerance = Math.max(0, this.tolerance - 5);
+                document.getElementById('bg-tolerance').value = this.tolerance;
+                document.getElementById('tol-val').textContent = this.tolerance;
+                this._extractCells(); break;
+            case '?':
+                document.getElementById('help-modal').classList.toggle('visible'); break;
+            case 'escape':
+                document.getElementById('help-modal').classList.remove('visible');
+                this.dividerMode = null;
+                this.eyedropperActive = false;
+                this.sheetCanvas.style.cursor = 'crosshair';
+                break;
+        }
+    }
+
+    // ============================================================
+    // SHEET LOADING
+    // ============================================================
+    _loadSheet(file) {
+        if (!file) return;
+        setStatus(`Loading ${file.name}...`);
+        // In server mode, resolve bare filename to full relative path
+        this.sheetFileName = this.serverMode ? this._resolveSheetPath(file.name) : file.name;
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            const img = new Image();
+            img.onload = () => {
+                this.sheetImage = img;
+                document.getElementById('empty-state').style.display = 'none';
+                document.getElementById('status-file').textContent = `${file.name} (${img.width}x${img.height})`;
+                this._resetZoom();
+                this._extractCells();
+                setStatus(`Loaded: ${file.name} (${img.width}x${img.height})`);
+            };
+            img.onerror = () => {
+                setStatus(`Error: could not decode image "${file.name}"`);
+            };
+            img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+        document.getElementById('file-input').value = '';
+    }
+
+    // ============================================================
+    // CELL EXTRACTION
+    // ============================================================
+    _extractCells() {
+        if (!this.sheetImage) return;
+        const t0 = performance.now();
+        const sw = this.sheetImage.width, sh = this.sheetImage.height;
+
+        // Determine cell ranges
+        let cellRanges = [];
+        if (this.gridMode === 'draw' && (this.hDividers.length || this.vDividers.length)) {
+            const xs = [0, ...this.vDividers, sw].sort((a,b)=>a-b);
+            const ys = [0, ...this.hDividers, sh].sort((a,b)=>a-b);
+            // Deduplicate
+            const uxs = [...new Set(xs)], uys = [...new Set(ys)];
+            for (let ri=0; ri<uys.length-1; ri++) {
+                for (let ci=0; ci<uxs.length-1; ci++) {
+                    const x0=uxs[ci], x1=uxs[ci+1], y0=uys[ri], y1=uys[ri+1];
+                    if (x1-x0>4 && y1-y0>4) cellRanges.push({row:ri, col:ci, x:x0, y:y0, w:x1-x0, h:y1-y0});
+                }
+            }
+        } else {
+            const cw = Math.floor(sw / this.cols), ch = Math.floor(sh / this.rows);
+            for (let r=0; r<this.rows; r++) {
+                for (let c=0; c<this.cols; c++) {
+                    cellRanges.push({row:r, col:c, x:c*cw, y:r*ch, w:cw, h:ch});
+                }
+            }
+        }
+
+        // Extract and process cells
+        const offscreen = document.createElement('canvas');
+        const offCtx = offscreen.getContext('2d');
+        this.cells = [];
+
+        for (const range of cellRanges) {
+            // Extract raw cell
+            offscreen.width = range.w;
+            offscreen.height = range.h;
+            offCtx.clearRect(0, 0, range.w, range.h);
+            offCtx.drawImage(this.sheetImage, range.x, range.y, range.w, range.h, 0, 0, range.w, range.h);
+
+            // Save raw copy
+            const rawCanvas = document.createElement('canvas');
+            rawCanvas.width = range.w; rawCanvas.height = range.h;
+            rawCanvas.getContext('2d').drawImage(offscreen, 0, 0);
+
+            // Process (BG removal)
+            if (this.bgMode !== 'raw') {
+                BGRemover.processCell(offscreen, this.bgMode, this.tolerance, this.borderRemoval, this.customBGColor);
+            }
+
+            // Skip empty cells
+            if (this.bgMode !== 'raw' && BGRemover.isEmpty(offscreen)) continue;
+
+            // Crop to content
+            let processed;
+            if (this.bgMode !== 'raw') {
+                processed = BGRemover.cropToContent(offscreen, 1);
+            } else {
+                processed = document.createElement('canvas');
+                processed.width = range.w; processed.height = range.h;
+                processed.getContext('2d').drawImage(offscreen, 0, 0);
+            }
+
+            this.cells.push({
+                row: range.row, col: range.col,
+                canvas: processed, raw: rawCanvas,
+                sx: range.x, sy: range.y, sw: range.w, sh: range.h
+            });
+        }
+
+        const elapsed = (performance.now() - t0).toFixed(1);
+        if (this.cells.length === 0) {
+            this.selectedCell = -1;
+        } else {
+            this.selectedCell = Math.max(0, Math.min(this.selectedCell < 0 ? 0 : this.selectedCell, this.cells.length - 1));
+        }
+
+        setStatus(`Extracted ${this.cells.length} cells in ${elapsed}ms`);
+        // Update divider count badge
+        const _divCount = this.hDividers.length + this.vDividers.length;
+        const _divEl = document.getElementById('divider-count');
+        if (_divEl) _divEl.textContent = `${_divCount} line${_divCount !== 1 ? 's' : ''}`;
+        this._renderSheetView();
+        this._renderCellStrip();
+        this._renderCellPreview();
+        this._renderGamePreview();
+        this._updateStats();
+    }
+
+    // ============================================================
+    // SHEET CANVAS RENDERING
+    // ============================================================
+    _resizeCanvas() {
+        const panel = document.getElementById('sheet-panel');
+        const rect = panel.getBoundingClientRect();
+        this.sheetCanvas.width = rect.width;
+        this.sheetCanvas.height = rect.height;
+
+        const gpc = document.getElementById('game-preview-canvas');
+        const gpr = document.getElementById('game-preview-wrap').getBoundingClientRect();
+        gpc.width = gpr.width;
+        gpc.height = gpr.height;
+    }
+
+    _resetZoom() {
+        if (!this.sheetImage) return;
+        const cw = this.sheetCanvas.width, ch = this.sheetCanvas.height;
+        const sw = this.sheetImage.width, sh = this.sheetImage.height;
+        this.zoom = Math.min((cw-20)/sw, (ch-20)/sh, 4);
+        this.panX = (cw - sw*this.zoom) / 2;
+        this.panY = (ch - sh*this.zoom) / 2;
+        this._renderSheetView();
+    }
+
+    _screenToSheet(mx, my) {
+        const rect = this.sheetCanvas.getBoundingClientRect();
+        const x = (mx - rect.left - this.panX) / this.zoom;
+        const y = (my - rect.top - this.panY) / this.zoom;
+        return {x, y};
+    }
+
+    _renderSheetView() {
+        const ctx = this.sheetCtx;
+        const cw = this.sheetCanvas.width, ch = this.sheetCanvas.height;
+        ctx.clearRect(0, 0, cw, ch);
+
+        if (!this.sheetImage) return;
+
+        ctx.save();
+        ctx.translate(this.panX, this.panY);
+        ctx.scale(this.zoom, this.zoom);
+
+        // Checkerboard behind sheet
+        const sw = this.sheetImage.width, sh = this.sheetImage.height;
+        const checkSize = 8;
+        for (let y=0; y<sh; y+=checkSize) {
+            for (let x=0; x<sw; x+=checkSize) {
+                ctx.fillStyle = ((x/checkSize + y/checkSize) % 2 === 0) ? '#2a2a35' : '#222230';
+                ctx.fillRect(x, y, Math.min(checkSize, sw-x), Math.min(checkSize, sh-y));
+            }
+        }
+
+        // Draw sheet image
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(this.sheetImage, 0, 0);
+
+        // Grid overlay
+        ctx.lineWidth = 1 / this.zoom;
+        if (this.gridMode === 'grid') {
+            const cw2 = sw / this.cols, ch2 = sh / this.rows;
+            ctx.strokeStyle = 'rgba(255,80,80,0.6)';
+            for (let c=1; c<this.cols; c++) {
+                ctx.beginPath(); ctx.moveTo(c*cw2, 0); ctx.lineTo(c*cw2, sh); ctx.stroke();
+            }
+            for (let r=1; r<this.rows; r++) {
+                ctx.beginPath(); ctx.moveTo(0, r*ch2); ctx.lineTo(sw, r*ch2); ctx.stroke();
+            }
+
+            // Selected cell highlight
+            if (this.selectedCell >= 0 && this.selectedCell < this.cells.length) {
+                const cell = this.cells[this.selectedCell];
+                ctx.strokeStyle = 'rgba(80,180,255,0.8)';
+                ctx.lineWidth = 2 / this.zoom;
+                ctx.strokeRect(cell.sx + 1, cell.sy + 1, cell.sw - 2, cell.sh - 2);
+            }
+
+            // Cell labels
+            ctx.font = `${Math.max(10, 12/this.zoom)}px monospace`;
+            const allAsgn = {...this.assignments, ...this.bossAssignments};
+            for (let i=0; i<this.cells.length; i++) {
+                const cell = this.cells[i];
+                ctx.fillStyle = i === this.selectedCell ? '#50b4ff' : 'rgba(168,184,208,0.7)';
+                ctx.fillText(i.toString(), cell.sx + 3/this.zoom, cell.sy + 14/this.zoom);
+                // Check if assigned
+                const aKey = Object.entries(allAsgn).find(([k,v]) => v.row===cell.row && v.col===cell.col && v.sheet===this.sheetFileName);
+                if (aKey) {
+                    ctx.fillStyle = 'rgba(80,220,120,0.8)';
+                    ctx.beginPath();
+                    ctx.arc(cell.sx + cell.sw - 6/this.zoom, cell.sy + cell.sh - 6/this.zoom, 4/this.zoom, 0, Math.PI*2);
+                    ctx.fill();
+                }
+            }
+        } else {
+            // Draw mode dividers — solid yellow lines
+            ctx.strokeStyle = 'rgba(255,220,60,0.9)';
+            ctx.lineWidth = 2 / this.zoom;
+            for (const y of this.hDividers) {
+                ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(sw, y); ctx.stroke();
+            }
+            for (const x of this.vDividers) {
+                ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, sh); ctx.stroke();
+            }
+
+            // Live preview line at mouse position (dashed, dimmer)
+            if (this._drawModeHover && !this.draggingDivider) {
+                const hp = this._drawModeHover;
+                const edgeH = Math.min(hp.y, sh - hp.y);
+                const edgeV = Math.min(hp.x, sw - hp.x);
+                ctx.save();
+                ctx.setLineDash([6 / this.zoom, 4 / this.zoom]);
+                ctx.strokeStyle = 'rgba(255,220,60,0.35)';
+                ctx.lineWidth = 1.5 / this.zoom;
+                if (edgeH < edgeV) {
+                    // Preview horizontal
+                    ctx.beginPath(); ctx.moveTo(0, Math.round(hp.y)); ctx.lineTo(sw, Math.round(hp.y)); ctx.stroke();
+                } else {
+                    // Preview vertical
+                    ctx.beginPath(); ctx.moveTo(Math.round(hp.x), 0); ctx.lineTo(Math.round(hp.x), sh); ctx.stroke();
+                }
+                ctx.restore();
+            }
+
+            // Selected cell highlight
+            if (this.selectedCell >= 0 && this.selectedCell < this.cells.length) {
+                const cell = this.cells[this.selectedCell];
+                ctx.strokeStyle = 'rgba(80,180,255,0.8)';
+                ctx.lineWidth = 2 / this.zoom;
+                ctx.strokeRect(cell.sx, cell.sy, cell.sw, cell.sh);
+            }
+        }
+
+        ctx.restore();
+
+        // Zoom info
+        document.getElementById('zoom-info').textContent = `${(this.zoom*100).toFixed(0)}%`;
+
+        // Sheet hint
+        const hint = this.gridMode === 'draw' ?
+            (this.dividerMode === 'h' ? 'Click to place horizontal divider' :
+             this.dividerMode === 'v' ? 'Click to place vertical divider' :
+             'Click to add dividers, drag to move, right-click to delete') :
+            'Scroll to zoom, middle-drag to pan';
+        document.getElementById('sheet-hint').textContent = hint;
+    }
+
+    // ============================================================
+    // SHEET MOUSE EVENTS
+    // ============================================================
+    _onSheetMouseDown(e) {
+        if (!this.sheetImage) return;
+
+        // Middle mouse = pan
+        if (e.button === 1) {
+            this.isPanning = true;
+            this.panStart = {x: e.clientX - this.panX, y: e.clientY - this.panY};
+            this.sheetCanvas.style.cursor = 'grabbing';
+            e.preventDefault();
+            return;
+        }
+
+        if (e.button !== 0) return;
+
+        const pt = this._screenToSheet(e.clientX, e.clientY);
+        const sw = this.sheetImage.width, sh = this.sheetImage.height;
+        if (pt.x < 0 || pt.y < 0 || pt.x >= sw || pt.y >= sh) return;
+
+        // Eyedropper mode
+        if (this.eyedropperActive) {
+            const tmpCanvas = document.createElement('canvas');
+            tmpCanvas.width = sw; tmpCanvas.height = sh;
+            tmpCanvas.getContext('2d').drawImage(this.sheetImage, 0, 0);
+            const px = tmpCanvas.getContext('2d').getImageData(Math.floor(pt.x), Math.floor(pt.y), 1, 1).data;
+            this.customBGColor = [px[0], px[1], px[2]];
+            const hex = '#' + [px[0],px[1],px[2]].map(c=>c.toString(16).padStart(2,'0')).join('');
+            document.getElementById('custom-bg-color').value = hex;
+            document.getElementById('bg-mode').value = 'custom';
+            this.bgMode = 'custom';
+            document.getElementById('custom-color-group').style.display = 'flex';
+            this.eyedropperActive = false;
+            this.sheetCanvas.style.cursor = 'crosshair';
+            setStatus(`Picked color: ${hex}`);
+            this._extractCells();
+            return;
+        }
+
+        // Draw mode: place divider or drag existing
+        if (this.gridMode === 'draw') {
+            // Check if near existing divider (for dragging)
+            const snapDist = 8 / this.zoom;
+            let nearestH = null, nearestHDist = snapDist + 1;
+            for (let i=0; i<this.hDividers.length; i++) {
+                const d = Math.abs(this.hDividers[i] - pt.y);
+                if (d < nearestHDist) { nearestHDist = d; nearestH = i; }
+            }
+            let nearestV = null, nearestVDist = snapDist + 1;
+            for (let i=0; i<this.vDividers.length; i++) {
+                const d = Math.abs(this.vDividers[i] - pt.x);
+                if (d < nearestVDist) { nearestVDist = d; nearestV = i; }
+            }
+
+            if (nearestH !== null && nearestHDist <= snapDist && (nearestV === null || nearestHDist <= nearestVDist)) {
+                this.draggingDivider = {type:'h', index:nearestH};
+                this.sheetCanvas.style.cursor = 'ns-resize';
+                return;
+            }
+            if (nearestV !== null && nearestVDist <= snapDist) {
+                this.draggingDivider = {type:'v', index:nearestV};
+                this.sheetCanvas.style.cursor = 'ew-resize';
+                return;
+            }
+
+            // Place new divider — button override or auto-detect via edge proximity
+            if (this.dividerMode === 'h' || this.dividerMode === 'v') {
+                // Explicit mode from +H / +V button
+                if (this.dividerMode === 'h') {
+                    this.hDividers.push(Math.round(pt.y));
+                    setStatus(`Added H divider at y=${Math.round(pt.y)}`);
+                } else {
+                    this.vDividers.push(Math.round(pt.x));
+                    setStatus(`Added V divider at x=${Math.round(pt.x)}`);
+                }
+                this.dividerMode = null;
+                this._extractCells();
+                return;
+            }
+
+            // Auto-detect: edge proximity decides H vs V (like old tool)
+            // Distance to nearest horizontal edge vs nearest vertical edge
+            const edgeH = Math.min(pt.y, sh - pt.y);
+            const edgeV = Math.min(pt.x, sw - pt.x);
+            if (edgeH < edgeV) {
+                this.hDividers.push(Math.round(pt.y));
+                setStatus(`Added H divider at y=${Math.round(pt.y)}`);
+            } else {
+                this.vDividers.push(Math.round(pt.x));
+                setStatus(`Added V divider at x=${Math.round(pt.x)}`);
+            }
+            this._extractCells();
+            return;
+        }
+
+        // Grid mode: select cell
+        this._selectCellAtPoint(pt);
+    }
+
+    _selectCellAtPoint(pt) {
+        for (let i=0; i<this.cells.length; i++) {
+            const c = this.cells[i];
+            if (pt.x >= c.sx && pt.x < c.sx+c.sw && pt.y >= c.sy && pt.y < c.sy+c.sh) {
+                this.selectedCell = i;
+                this._onCellSelected();
+                return;
+            }
+        }
+    }
+
+    _onSheetMouseMove(e) {
+        if (this.isPanning) {
+            this.panX = e.clientX - this.panStart.x;
+            this.panY = e.clientY - this.panStart.y;
+            this._renderSheetView();
+            return;
+        }
+        if (this.draggingDivider) {
+            const pt = this._screenToSheet(e.clientX, e.clientY);
+            if (this.draggingDivider.type === 'h') {
+                this.hDividers[this.draggingDivider.index] = Math.max(0, Math.min(this.sheetImage.height, Math.round(pt.y)));
+            } else {
+                this.vDividers[this.draggingDivider.index] = Math.max(0, Math.min(this.sheetImage.width, Math.round(pt.x)));
+            }
+            this._renderSheetView();
+            return;
+        }
+        // Draw mode: show resize cursor when hovering near a divider,
+        // and render a live preview line at the mouse position
+        if (this.gridMode === 'draw' && this.sheetImage) {
+            const pt = this._screenToSheet(e.clientX, e.clientY);
+            const snapDist = 8 / this.zoom;
+            let nearH = false, nearV = false;
+            for (const y of this.hDividers) { if (Math.abs(y - pt.y) <= snapDist) { nearH = true; break; } }
+            if (!nearH) { for (const x of this.vDividers) { if (Math.abs(x - pt.x) <= snapDist) { nearV = true; break; } } }
+            this.sheetCanvas.style.cursor = nearH ? 'ns-resize' : nearV ? 'ew-resize' : 'crosshair';
+            // Store hover position for preview line rendering
+            this._drawModeHover = pt;
+            this._renderSheetView();
+        }
+    }
+
+    _onSheetMouseUp(e) {
+        if (this.isPanning) {
+            this.isPanning = false;
+            this.sheetCanvas.style.cursor = this.eyedropperActive ? 'copy' : 'crosshair';
+        }
+        if (this.draggingDivider) {
+            this.draggingDivider = null;
+            this.sheetCanvas.style.cursor = 'crosshair';
+            this._extractCells();
+        }
+    }
+
+    _onSheetRightClick(e) {
+        if (!this.sheetImage) return;
+        if (this.gridMode !== 'draw') return;
+
+        const pt = this._screenToSheet(e.clientX, e.clientY);
+        const snapDist = 12 / this.zoom;
+
+        let bestH = -1, bestHDist = snapDist + 1;
+        for (let i=0; i<this.hDividers.length; i++) {
+            const d = Math.abs(this.hDividers[i] - pt.y);
+            if (d < bestHDist) { bestHDist = d; bestH = i; }
+        }
+        let bestV = -1, bestVDist = snapDist + 1;
+        for (let i=0; i<this.vDividers.length; i++) {
+            const d = Math.abs(this.vDividers[i] - pt.x);
+            if (d < bestVDist) { bestVDist = d; bestV = i; }
+        }
+
+        if (bestH >= 0 && (bestV < 0 || bestHDist <= bestVDist)) {
+            this.hDividers.splice(bestH, 1);
+            this._extractCells();
+            setStatus('Removed H divider');
+        } else if (bestV >= 0) {
+            this.vDividers.splice(bestV, 1);
+            this._extractCells();
+            setStatus('Removed V divider');
+        }
+    }
+
+    _onSheetWheel(e) {
+        e.preventDefault();
+        const rect = this.sheetCanvas.getBoundingClientRect();
+        const mx = e.clientX - rect.left;
+        const my = e.clientY - rect.top;
+
+        const factor = e.deltaY < 0 ? 1.15 : 1/1.15;
+        const newZoom = Math.max(0.1, Math.min(20, this.zoom * factor));
+
+        // Zoom toward mouse position
+        this.panX = mx - (mx - this.panX) * (newZoom / this.zoom);
+        this.panY = my - (my - this.panY) * (newZoom / this.zoom);
+        this.zoom = newZoom;
+
+        this._renderSheetView();
+    }
+
+    // ============================================================
+    // CELL PREVIEW
+    // ============================================================
+    _onCellSelected() {
+        this._renderSheetView();
+        this._renderCellStrip();
+        this._renderCellPreview();
+        this._renderGamePreview();
+        this._updateAssignStatus();
+
+        // Scroll cell strip to show selected
+        const strip = document.getElementById('cell-strip');
+        const thumbs = strip.querySelectorAll('.cell-thumb');
+        if (thumbs[this.selectedCell]) {
+            thumbs[this.selectedCell].scrollIntoView({behavior:'smooth', block:'nearest', inline:'center'});
+        }
+    }
+
+    _renderCellPreview() {
+        const canvas = this.cellPreviewCanvas;
+        const wrap = document.getElementById('cell-preview-wrap');
+        const info = document.getElementById('cell-info');
+
+        if (this.selectedCell < 0 || this.selectedCell >= this.cells.length) {
+            canvas.width = 1; canvas.height = 1;
+            info.innerHTML = '';
+            return;
+        }
+
+        const cell = this.cells[this.selectedCell];
+        const src = this.showRaw ? cell.raw : cell.canvas;
+        const maxW = wrap.clientWidth - 16, maxH = wrap.clientHeight - 16;
+        const scale = Math.max(1, Math.min(maxW/src.width, maxH/src.height));
+
+        canvas.width = Math.floor(src.width * scale);
+        canvas.height = Math.floor(src.height * scale);
+        canvas.style.imageRendering = 'pixelated';
+        const ctx = canvas.getContext('2d');
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(src, 0, 0, canvas.width, canvas.height);
+
+        info.innerHTML = `
+            <span>Cell <span class="val">${this.selectedCell}</span></span>
+            <span>Size <span class="val">${src.width}x${src.height}</span></span>
+            <span>Row <span class="val">${cell.row}</span> Col <span class="val">${cell.col}</span></span>
+        `;
+    }
+
+    _renderGamePreview() {
+        const canvas = this.gamePreviewCanvas;
+        const ctx = canvas.getContext('2d');
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        // Dark space background
+        ctx.fillStyle = '#0a0c14';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        // Stars
+        const rng = (seed) => { let s=seed; return ()=>{ s=(s*16807)%2147483647; return s/2147483647; }; };
+        const rand = rng(42);
+        for (let i=0; i<20; i++) {
+            const x = rand() * canvas.width, y = rand() * canvas.height;
+            const b = 40 + rand() * 40;
+            ctx.fillStyle = `rgb(${b},${b},${b+20})`;
+            ctx.fillRect(Math.floor(x), Math.floor(y), 1, 1);
+        }
+
+        const info = document.getElementById('game-info');
+
+        if (this.selectedEnemy < 0 || this.selectedEnemy >= this.enemyList.length) {
+            info.innerHTML = '<span style="color:var(--dim2)">Select an enemy to preview</span>';
+            return;
+        }
+
+        const enemy = this.enemyList[this.selectedEnemy];
+        const gameSize = enemy.isBoss ? 96 : Math.max(20, Math.floor(enemy.radius * 2.8));
+        const radius = enemy.radius;
+
+        // Get sprite to preview
+        let sprite = null;
+        const allAsgn = {...this.assignments, ...this.bossAssignments};
+        if (allAsgn[enemy.key]) {
+            // Find matching cell
+            const asgn = allAsgn[enemy.key];
+            const matchCell = (asgn.sheet === this.sheetFileName)
+                ? this.cells.find(c => c.row === asgn.row && c.col === asgn.col) : null;
+            if (matchCell) sprite = this.showRaw ? matchCell.raw : matchCell.canvas;
+        }
+        if (!sprite && this.selectedCell >= 0 && this.selectedCell < this.cells.length) {
+            sprite = this.showRaw ? this.cells[this.selectedCell].raw : this.cells[this.selectedCell].canvas;
+        }
+
+        const cx = 60, cy = canvas.height / 2;
+
+        if (sprite) {
+            // Draw at game size
+            ctx.imageSmoothingEnabled = false;
+            ctx.drawImage(sprite, cx - gameSize/2, cy - gameSize/2, gameSize, gameSize);
+
+            // Radius circle
+            ctx.strokeStyle = 'rgba(80,80,120,0.6)';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.arc(cx, cy, radius, 0, Math.PI*2);
+            ctx.stroke();
+
+            // 2x preview
+            const x2Size = Math.min(gameSize * 2, canvas.height - 16);
+            const x2x = cx + gameSize/2 + 30;
+            if (x2x + x2Size < canvas.width - 80) {
+                ctx.drawImage(sprite, x2x, cy - x2Size/2, x2Size, x2Size);
+                ctx.fillStyle = '#607090';
+                ctx.font = '10px monospace';
+                ctx.fillText('2x', x2x + x2Size + 4, cy + 4);
+            }
+        }
+
+        // Enemy info (right side)
+        ctx.textAlign = 'right';
+        ctx.font = '12px monospace';
+        ctx.fillStyle = '#eef2ff';
+        ctx.fillText(enemy.name, canvas.width - 8, 18);
+        ctx.font = '10px monospace';
+        ctx.fillStyle = '#a8b8d0';
+        ctx.fillText(`r=${radius}  ${gameSize}x${gameSize}px`, canvas.width - 8, 34);
+        ctx.fillStyle = allAsgn[enemy.key] ? '#50dc78' : '#607090';
+        ctx.fillText(allAsgn[enemy.key] ? 'ASSIGNED' : 'unassigned', canvas.width - 8, 48);
+        ctx.fillStyle = '#6482aa';
+        ctx.fillText(`[${enemy.armor}]`, canvas.width - 8, 62);
+        ctx.textAlign = 'left';
+
+        info.innerHTML = `
+            <span>${enemy.name}</span>
+            <span>[<span class="val">${enemy.armor}</span>]</span>
+            <span>r=<span class="val">${radius}</span></span>
+        `;
+    }
+
+    // ============================================================
+    // CELL STRIP
+    // ============================================================
+    _renderCellStrip() {
+        const strip = document.getElementById('cell-strip');
+        const allAsgn = {...this.assignments, ...this.bossAssignments};
+
+        // Keep label, clear the rest
+        strip.innerHTML = '';
+        const label = document.createElement('span');
+        label.id = 'cell-strip-label';
+        label.textContent = `Cells (${this.cells.length}):`;
+        strip.appendChild(label);
+
+        for (let i=0; i<this.cells.length; i++) {
+            const cell = this.cells[i];
+            const thumb = document.createElement('div');
+            thumb.className = 'cell-thumb' + (i === this.selectedCell ? ' selected' : '');
+
+            // Check if assigned
+            const isAssigned = Object.values(allAsgn).some(a => a.row===cell.row && a.col===cell.col && a.sheet===this.sheetFileName);
+            if (isAssigned) thumb.classList.add('assigned');
+
+            const src = this.showRaw ? cell.raw : cell.canvas;
+            const c = document.createElement('canvas');
+            const maxDim = 48;
+            const scale = Math.min(maxDim/src.width, maxDim/src.height, 4);
+            c.width = Math.max(1, Math.floor(src.width * scale));
+            c.height = Math.max(1, Math.floor(src.height * scale));
+            c.style.imageRendering = 'pixelated';
+            const ctx = c.getContext('2d');
+            ctx.imageSmoothingEnabled = false;
+            ctx.drawImage(src, 0, 0, c.width, c.height);
+            thumb.appendChild(c);
+
+            const idx = document.createElement('span');
+            idx.className = 'cell-idx';
+            idx.textContent = i;
+            thumb.appendChild(idx);
+
+            thumb.addEventListener('click', () => {
+                this.selectedCell = i;
+                this._onCellSelected();
+            });
+            strip.appendChild(thumb);
+        }
+    }
+
+    // ============================================================
+    // ENEMY LIST
+    // ============================================================
+    _renderEnemyList() {
+        const container = document.getElementById('enemy-list');
+        const searchVal = document.getElementById('enemy-search').value.toLowerCase();
+        container.innerHTML = '';
+
+        let prevCat = '';
+        const allAsgn = {...this.assignments, ...this.bossAssignments};
+
+        for (let i=0; i<this.enemyList.length; i++) {
+            const enemy = this.enemyList[i];
+
+            // Search filter
+            if (searchVal && !enemy.name.toLowerCase().includes(searchVal) &&
+                !enemy.key.toLowerCase().includes(searchVal) &&
+                !enemy.behavior.toLowerCase().includes(searchVal) &&
+                !enemy.armor.toLowerCase().includes(searchVal)) continue;
+
+            // Category header
+            if (enemy.category !== prevCat) {
+                prevCat = enemy.category;
+                const catEl = document.createElement('div');
+                catEl.className = 'enemy-cat';
+                catEl.textContent = enemy.category;
+                container.appendChild(catEl);
+            }
+
+            const item = document.createElement('div');
+            item.className = 'enemy-item' + (i === this.selectedEnemy ? ' selected' : '');
+            if (allAsgn[enemy.key]) item.classList.add('assigned');
+
+            // Thumbnail
+            const thumbWrap = document.createElement('div');
+            thumbWrap.className = 'enemy-thumb';
+            if (allAsgn[enemy.key]) {
+                const asgn = allAsgn[enemy.key];
+                const matchCell = (asgn.sheet === this.sheetFileName)
+                    ? this.cells.find(c => c.row===asgn.row && c.col===asgn.col) : null;
+                if (matchCell) {
+                    const tc = document.createElement('canvas');
+                    tc.width = 24; tc.height = 24;
+                    tc.style.imageRendering = 'pixelated';
+                    const tctx = tc.getContext('2d');
+                    tctx.imageSmoothingEnabled = false;
+                    tctx.drawImage(matchCell.canvas, 0, 0, 24, 24);
+                    thumbWrap.appendChild(tc);
+                }
+            } else {
+                thumbWrap.style.background = `rgba(${enemy.color[0]},${enemy.color[1]},${enemy.color[2]},0.2)`;
+            }
+            item.appendChild(thumbWrap);
+
+            // Info
+            const infoDiv = document.createElement('div');
+            infoDiv.className = 'enemy-info';
+            const nameEl = document.createElement('div');
+            nameEl.className = 'enemy-name';
+            nameEl.textContent = enemy.name;
+            nameEl.title = enemy.desc;
+            infoDiv.appendChild(nameEl);
+            const metaEl = document.createElement('div');
+            metaEl.className = 'enemy-meta';
+            metaEl.textContent = `${enemy.behavior} | ${enemy.armor}`;
+            infoDiv.appendChild(metaEl);
+            item.appendChild(infoDiv);
+
+            // Tier dot
+            const tc = enemy.isBoss ? [255,215,0] : (TIER_COLORS[enemy.tier] || [128,128,128]);
+            const dot = document.createElement('div');
+            dot.className = 'enemy-tier-dot';
+            dot.style.background = rgbStr(tc);
+            item.appendChild(dot);
+
+            // Check mark
+            const check = document.createElement('div');
+            check.className = 'enemy-check';
+            check.textContent = allAsgn[enemy.key] ? '\u2713' : '';
+            item.appendChild(check);
+
+            item.addEventListener('click', () => {
+                this.selectedEnemy = i;
+                this._onEnemySelected();
+            });
+            item.addEventListener('dblclick', () => {
+                this.selectedEnemy = i;
+                this._assignCurrent();
+            });
+
+            container.appendChild(item);
+        }
+    }
+
+    _onEnemySelected() {
+        this._renderEnemyList();
+        this._renderGamePreview();
+        this._updateAssignStatus();
+
+        // Scroll into view
+        const selected = document.querySelector('.enemy-item.selected');
+        if (selected) selected.scrollIntoView({behavior:'smooth', block:'nearest'});
+    }
+
+    _updateAssignStatus() {
+        const el = document.getElementById('assign-status');
+        if (this.selectedEnemy < 0 || this.selectedCell < 0) {
+            el.textContent = 'Select a cell and an enemy to assign';
+            return;
+        }
+        const enemy = this.enemyList[this.selectedEnemy];
+        const cell = this.cells[this.selectedCell];
+        const allAsgn = {...this.assignments, ...this.bossAssignments};
+        if (allAsgn[enemy.key]) {
+            el.innerHTML = `<span style="color:var(--success)">${enemy.name}</span> assigned to cell (${allAsgn[enemy.key].row},${allAsgn[enemy.key].col})`;
+        } else {
+            el.innerHTML = `Cell <span style="color:var(--accent)">${this.selectedCell}</span> -> <span style="color:var(--dim)">${enemy.name}</span>`;
+        }
+    }
+
+    _updateStats() {
+        const el = document.getElementById('enemy-stats');
+        const total = this.enemyList.length;
+        const assigned = Object.keys(this.assignments).length + Object.keys(this.bossAssignments).length;
+        el.textContent = `${assigned}/${total} assigned`;
+    }
+
+    // ============================================================
+    // ASSIGNMENT LOGIC
+    // ============================================================
+    _assignCurrent() {
+        if (this.selectedCell < 0 || this.selectedCell >= this.cells.length) {
+            setStatus('No cell selected'); return;
+        }
+        if (this.selectedEnemy < 0 || this.selectedEnemy >= this.enemyList.length) {
+            setStatus('No enemy selected'); return;
+        }
+
+        const enemy = this.enemyList[this.selectedEnemy];
+        const cell = this.cells[this.selectedCell];
+        const exportDir = enemy.isBoss ? 'images/sprites/bosses' : 'images/sprites/enemies';
+
+        const assignment = {
+            sheet: this.sheetFileName,
+            row: cell.row, col: cell.col,
+            cols: this.cols, rows: this.rows,
+            bg_mode: this.bgMode,
+            bg_tolerance: this.tolerance,
+            border_color: this.borderRemoval,
+            sprite_file: `${exportDir}/${enemy.key}.png`
+        };
+
+        if (this.gridMode === 'draw') {
+            assignment.h_dividers = [...this.hDividers];
+            assignment.v_dividers = [...this.vDividers];
+        }
+
+        if (enemy.isBoss) {
+            this.bossAssignments[enemy.key] = assignment;
+        } else {
+            this.assignments[enemy.key] = assignment;
+        }
+
+        setStatus(`Assigned cell ${this.selectedCell} -> ${enemy.name}`);
+        this._renderEnemyList();
+        this._renderCellStrip();
+        this._renderSheetView();
+        this._renderGamePreview();
+        this._updateAssignStatus();
+        this._updateStats();
+    }
+
+    _unassignCurrent() {
+        if (this.selectedEnemy < 0) return;
+        const enemy = this.enemyList[this.selectedEnemy];
+        if (enemy.isBoss) {
+            delete this.bossAssignments[enemy.key];
+        } else {
+            delete this.assignments[enemy.key];
+        }
+        setStatus(`Unassigned ${enemy.name}`);
+        this._renderEnemyList();
+        this._renderCellStrip();
+        this._renderSheetView();
+        this._renderGamePreview();
+        this._updateAssignStatus();
+        this._updateStats();
+    }
+
+    _autoAssign() {
+        if (!this.cells.length) { setStatus('No cells to assign'); return; }
+        let count = 0;
+        for (let ci=0; ci<this.cells.length && ci<this.enemyList.length; ci++) {
+            const enemy = this.enemyList[ci];
+            const cell = this.cells[ci];
+            const exportDir = enemy.isBoss ? 'images/sprites/bosses' : 'images/sprites/enemies';
+            const assignment = {
+                sheet: this.sheetFileName,
+                row: cell.row, col: cell.col,
+                cols: this.cols, rows: this.rows,
+                bg_mode: this.bgMode,
+                bg_tolerance: this.tolerance,
+                border_color: this.borderRemoval,
+                sprite_file: `${exportDir}/${enemy.key}.png`
+            };
+            if (enemy.isBoss) this.bossAssignments[enemy.key] = assignment;
+            else this.assignments[enemy.key] = assignment;
+            count++;
+        }
+        setStatus(`Auto-assigned ${count} cells to enemies`);
+        this._renderEnemyList();
+        this._renderCellStrip();
+        this._renderSheetView();
+        this._updateStats();
+    }
+
+    // ============================================================
+    // SAVE / LOAD / EXPORT
+    // ============================================================
+    async _saveAssignments() {
+        const data = {
+            version: 1,
+            assignments: this.assignments,
+            boss_assignments: this.bossAssignments
+        };
+        const total = Object.keys(this.assignments).length + Object.keys(this.bossAssignments).length;
+
+        if (this.serverMode) {
+            // Server mode: save directly to sprite_assignments.json + export PNGs
+            try {
+                setStatus('Saving...');
+                await this._apiPost('/api/assignments', data);
+                setStatus(`Saved ${total} assignments. Exporting PNGs...`);
+                await this._exportPNGs();
+            } catch (e) {
+                setStatus(`Save error: ${e.message}`);
+            }
+        } else {
+            // Standalone mode: download JSON + export PNGs
+            const json = JSON.stringify(data, null, 4);
+            const blob = new Blob([json], {type: 'application/json'});
+            this._downloadBlob(blob, 'sprite_assignments.json');
+            setStatus(`Downloaded JSON (${total} assignments). Exporting PNGs...`);
+            await this._exportPNGs();
+        }
+    }
+
+    _loadAssignmentsFile(file) {
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            try {
+                const data = JSON.parse(e.target.result);
+                this.assignments = data.assignments || {};
+                this.bossAssignments = data.boss_assignments || {};
+                const total = Object.keys(this.assignments).length + Object.keys(this.bossAssignments).length;
+                setStatus(`Loaded ${total} assignments`);
+                this._renderEnemyList();
+                this._renderCellStrip();
+                this._renderSheetView();
+                this._renderGamePreview();
+                this._updateStats();
+            } catch (err) {
+                setStatus(`Error loading JSON: ${err.message}`);
+            }
+        };
+        reader.readAsText(file);
+        document.getElementById('json-input').value = '';
+    }
+
+    async _exportPNGs() {
+        const allAsgn = {...this.assignments, ...this.bossAssignments};
+        const keys = Object.keys(allAsgn);
+        if (!keys.length) { setStatus('No assignments to export'); return; }
+
+        if (this.serverMode) {
+            // Server mode: POST each PNG directly to the correct project path
+            let count = 0;
+            for (const key of keys) {
+                const asgn = allAsgn[key];
+                const cell = this.cells.find(c => c.row===asgn.row && c.col===asgn.col);
+                if (!cell) continue;
+
+                const dataUrl = cell.canvas.toDataURL('image/png');
+                const b64 = dataUrl.split(',')[1];
+                try {
+                    await this._apiPost('/api/export-png', {
+                        path: asgn.sprite_file,
+                        data: b64
+                    });
+                    count++;
+                } catch (e) {
+                    console.error(`Export failed for ${key}:`, e);
+                }
+            }
+            setStatus(`Saved + exported ${count} PNGs`);
+        } else {
+            // Standalone mode: individual downloads
+            let count = 0;
+            let delay = 0;
+            for (const key of keys) {
+                const asgn = allAsgn[key];
+                const cell = this.cells.find(c => c.row===asgn.row && c.col===asgn.col);
+                if (!cell) continue;
+                setTimeout(() => {
+                    cell.canvas.toBlob(blob => {
+                        this._downloadBlob(blob, `${key}.png`);
+                    }, 'image/png');
+                }, delay);
+                delay += 200;
+                count++;
+            }
+            setStatus(`Exporting ${count} PNGs as downloads...`);
+        }
+    }
+
+    _downloadBlob(blob, filename) {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+    }
+}
+
+// ================================================================
+// INIT
+// ================================================================
+document.addEventListener('DOMContentLoaded', () => {
+    window.app = new SpriteEditor();
+});
+</script>
+</body>
+</html>
