@@ -1411,6 +1411,160 @@ RESEARCH_LAB = {
         "scrap": 130, "cores": 1, "tag": "SUPPORT", "tier": 1, "slot": False,
         "desc": "Vulnerability scanner. IMMUNE damage type now deals 25% instead of 0%.",
         "prereq": None},
+
+    # =============================================
+    # SUPER HULL RESEARCH CHAINS (20 items, 4 per hull)
+    # =============================================
+
+    # --- SIEGE TITAN chain (DEFENSE) ---
+    "Hull Reinforcement Fundamentals": {
+        "scrap": 200, "cores": 2, "tag": "DEFENSE", "tier": 1, "slot": False,
+        "desc": "Foundation theory for advanced hull construction. +5% hull integrity.",
+        "prereq": None},
+    "Gravitonic Field Theory": {
+        "scrap": 500, "cores": 4, "tag": "DEFENSE", "tier": 2, "slot": False,
+        "desc": "Theoretical framework for gravity manipulation fields. +3% damage reduction.",
+        "prereq": "Hull Reinforcement Fundamentals"},
+    "Mass Singularity Engine": {
+        "scrap": 1200, "cores": 6, "mats": {"Neutronium": 3}, "tag": "DEFENSE", "tier": 3, "slot": False,
+        "desc": "Miniaturized gravity well prototype. Unstable but functional. Gravity pull on pickups +30%.",
+        "prereq": "Gravitonic Field Theory"},
+    "Titan Protocols": {
+        "scrap": 3000, "cores": 8, "mats": {"Neutronium": 5, "Cryo Core": 3}, "tag": "DEFENSE", "tier": 4, "slot": False,
+        "desc": "Complete Titan-class super hull schematics. Forge the Titan Core to activate SIEGE TITAN.",
+        "prereq": "Mass Singularity Engine", "prereq_chassis": "Titan"},
+
+    # --- WAR JUGGERNAUT chain (COMBAT) ---
+    "Impact Dynamics": {
+        "scrap": 200, "cores": 2, "tag": "COMBAT", "tier": 1, "slot": False,
+        "desc": "Study of kinetic energy transfer on contact. +10% collision damage.",
+        "prereq": None},
+    "Kinetic Amplification Matrix": {
+        "scrap": 500, "cores": 4, "tag": "COMBAT", "tier": 2, "slot": False,
+        "desc": "Advanced ram-drive amplification framework. Ram damage +15%.",
+        "prereq": "Impact Dynamics"},
+    "Shockwave Resonator": {
+        "scrap": 1200, "cores": 6, "mats": {"Solar Ember": 3}, "tag": "COMBAT", "tier": 3, "slot": False,
+        "desc": "Experimental resonance device. Converts ram impact into expanding shockwaves. Ram kills create 30px shockwave (1 dmg).",
+        "prereq": "Kinetic Amplification Matrix"},
+    "Juggernaut Protocols": {
+        "scrap": 3000, "cores": 8, "mats": {"Solar Ember": 4, "Cryo Core": 4}, "tag": "COMBAT", "tier": 4, "slot": False,
+        "desc": "Complete Juggernaut-class super hull schematics. Forge the Juggernaut Core to activate WAR JUGGERNAUT.",
+        "prereq": "Shockwave Resonator", "prereq_chassis": "Juggernaut"},
+
+    # --- SWARM ADMIRAL chain (DRONE) ---
+    "Drone Firmware Alpha": {
+        "scrap": 200, "cores": 2, "tag": "DRONE", "tier": 1, "slot": False,
+        "desc": "Basic drone targeting firmware upgrade. Drone fire rate +10%.",
+        "prereq": None},
+    "Neural Swarm Link": {
+        "scrap": 500, "cores": 4, "tag": "DRONE", "tier": 2, "slot": False,
+        "desc": "Networked AI allowing coordinated drone behavior. Drones share target priority.",
+        "prereq": "Drone Firmware Alpha"},
+    "Hive Detonation Protocol": {
+        "scrap": 1200, "cores": 6, "mats": {"Plasma Shard": 3}, "tag": "DRONE", "tier": 3, "slot": False,
+        "desc": "Drone self-destruct sequence. Converts defeated drones into weapons. Drones explode on death for 5 damage.",
+        "prereq": "Neural Swarm Link"},
+    "Swarm Protocols": {
+        "scrap": 3000, "cores": 8, "mats": {"Plasma Shard": 4, "Void Dust": 3}, "tag": "DRONE", "tier": 4, "slot": False,
+        "desc": "Complete Swarm Admiral-class super hull schematics. Forge the Swarm Core to activate SWARM ADMIRAL.",
+        "prereq": "Hive Detonation Protocol", "prereq_chassis": "Drone Commander"},
+
+    # --- INFERNAL HARBINGER chain (COMBAT) ---
+    "Thermal Containment Basics": {
+        "scrap": 200, "cores": 2, "tag": "COMBAT", "tier": 1, "slot": False,
+        "desc": "Foundation principles of plasma containment. Burn aura damage +10%.",
+        "prereq": None},
+    "Plasma Ignition System": {
+        "scrap": 500, "cores": 4, "tag": "COMBAT", "tier": 2, "slot": False,
+        "desc": "Advanced ignition sequence for sustained combustion. Burn duration +20%.",
+        "prereq": "Thermal Containment Basics"},
+    "Inferno Catalyst": {
+        "scrap": 1200, "cores": 6, "mats": {"Solar Ember": 3}, "tag": "COMBAT", "tier": 3, "slot": False,
+        "desc": "Experimental catalyst. Fire jumps between targets. Burn damage spreads to nearby enemies within 50px.",
+        "prereq": "Plasma Ignition System"},
+    "Harbinger Protocols": {
+        "scrap": 3000, "cores": 8, "mats": {"Solar Ember": 5, "Plasma Shard": 3}, "tag": "COMBAT", "tier": 4, "slot": False,
+        "desc": "Complete Harbinger-class super hull schematics. Forge the Harbinger Core to activate INFERNAL HARBINGER.",
+        "prereq": "Inferno Catalyst", "prereq_chassis": "Harbinger"},
+
+    # --- VOID WRAITH chain (MOBILITY) ---
+    "Phase Frequency Analysis": {
+        "scrap": 200, "cores": 2, "tag": "MOBILITY", "tier": 1, "slot": False,
+        "desc": "Study of inter-dimensional phase frequencies. Phase Shift duration +0.5s.",
+        "prereq": None},
+    "Dimensional Echo Theory": {
+        "scrap": 500, "cores": 4, "tag": "MOBILITY", "tier": 2, "slot": False,
+        "desc": "Theoretical basis for creating stable dimensional projections. Dash leaves a damaging afterimage (2 dmg).",
+        "prereq": "Phase Frequency Analysis"},
+    "Void Projection Engine": {
+        "scrap": 1200, "cores": 6, "mats": {"Void Dust": 4}, "tag": "MOBILITY", "tier": 3, "slot": False,
+        "desc": "Prototype engine that generates semi-stable void projections. Phase Shift fires a burst on exit.",
+        "prereq": "Dimensional Echo Theory"},
+    "Wraith Protocols": {
+        "scrap": 3000, "cores": 8, "mats": {"Void Dust": 6, "Cryo Core": 2}, "tag": "MOBILITY", "tier": 4, "slot": False,
+        "desc": "Complete Wraith-class super hull schematics. Forge the Wraith Core to activate VOID WRAITH.",
+        "prereq": "Void Projection Engine", "prereq_chassis": "Wraith"},
+
+    # =============================================
+    # GUIDED LASER ARRAY RESEARCH CHAIN (3 items)
+    # =============================================
+    "Beam Focus Optics": {
+        "scrap": 180, "cores": 2, "tag": "ENERGY", "tier": 1, "slot": False,
+        "desc": "Precision optics for coherent light weapon systems. +5% energy weapon accuracy.",
+        "prereq": None},
+    "Target Lock Algorithms": {
+        "scrap": 400, "cores": 3, "tag": "ENERGY", "tier": 2, "slot": False,
+        "desc": "Advanced targeting AI for lock-on weapon systems. Energy weapons deal +8% to tracked targets.",
+        "prereq": "Beam Focus Optics"},
+    "Guided Beam Prototype": {
+        "scrap": 900, "cores": 5, "mats": {"Plasma Shard": 2}, "tag": "ENERGY", "tier": 3, "slot": False,
+        "desc": "Breakthrough: steerable coherent energy beams. Unlocks Guided Laser Array in Workshop.",
+        "prereq": "Target Lock Algorithms"},
+
+    # =============================================
+    # DEPLOYABLE DEVICE RESEARCH CHAINS (8 items)
+    # =============================================
+
+    # --- Missile Battery (EXPLOSIVE) ---
+    "Warhead Guidance Systems": {
+        "scrap": 350, "cores": 3, "tag": "EXPLOSIVE", "tier": 2, "slot": False,
+        "desc": "Guided warhead tracking algorithms. +8% explosive projectile accuracy.",
+        "prereq": None},
+    "Missile Battery Blueprint": {
+        "scrap": 800, "cores": 5, "mats": {"Neutronium": 2}, "tag": "EXPLOSIVE", "tier": 3, "slot": False,
+        "desc": "Autonomous missile launcher schematics. Unlocks Missile Battery in Workshop.",
+        "prereq": "Warhead Guidance Systems"},
+
+    # --- Tesla Pylon (ENERGY) ---
+    "Arc Conductor Theory": {
+        "scrap": 350, "cores": 3, "tag": "ENERGY", "tier": 2, "slot": False,
+        "desc": "Study of sustained electrical arc propagation between conductors. +8% energy chain range.",
+        "prereq": None},
+    "Tesla Pylon Blueprint": {
+        "scrap": 800, "cores": 5, "mats": {"Plasma Shard": 2}, "tag": "ENERGY", "tier": 3, "slot": False,
+        "desc": "Deployable arc pylon schematics. Unlocks Tesla Pylon in Workshop.",
+        "prereq": "Arc Conductor Theory"},
+
+    # --- Shield Drone (DEFENSE) ---
+    "Defensive Drone Protocols": {
+        "scrap": 350, "cores": 3, "tag": "DEFENSE", "tier": 2, "slot": False,
+        "desc": "Autonomous shielding drone coordination firmware. +5% shield recharge rate.",
+        "prereq": None},
+    "Shield Drone Blueprint": {
+        "scrap": 800, "cores": 5, "mats": {"Cryo Core": 2}, "tag": "DEFENSE", "tier": 3, "slot": False,
+        "desc": "Orbital defense drone schematics. Unlocks Shield Drone in Workshop.",
+        "prereq": "Defensive Drone Protocols"},
+
+    # --- Flame Sentry (ELEMENTAL) ---
+    "Thermal Projector Design": {
+        "scrap": 350, "cores": 3, "tag": "ELEMENTAL", "tier": 2, "slot": False,
+        "desc": "Incendiary projector targeting systems. +8% burn damage.",
+        "prereq": None},
+    "Flame Sentry Blueprint": {
+        "scrap": 800, "cores": 5, "mats": {"Solar Ember": 2}, "tag": "ELEMENTAL", "tier": 3, "slot": False,
+        "desc": "Autonomous flame turret schematics. Unlocks Flame Sentry in Workshop.",
+        "prereq": "Thermal Projector Design"},
 }
 
 # Auto-derive tag mapping (replaces SYNERGY_TAGS for lab items)

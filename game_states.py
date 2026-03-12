@@ -15,6 +15,7 @@ from menu_states import (
     WorkshopState,
     GarageState,
     LibraryState,
+    CodexState,
     CampaignState,
     GameOverState,
     VictoryState,

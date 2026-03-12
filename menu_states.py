@@ -29,6 +29,7 @@ class QuitConfirmState(State):
         self.cursor = 1  # Default to NO
         self._yes_rect = pygame.Rect(0, 0, 0, 0)
         self._no_rect = pygame.Rect(0, 0, 0, 0)
+        self._overlay_surf = None
     def handle_events(self, event):
         if event.type == pygame.MOUSEMOTION:
             mx, my = self.app.mouse_pos()
@@ -51,10 +52,11 @@ class QuitConfirmState(State):
                 else:
                     self.app.change_state("MENU")
     def draw(self, screen):
-        # Overlay (alpha surface needed for modal dimming)
-        _overlay = pygame.Surface((TL.W, TL.H), pygame.SRCALPHA)
-        _overlay.fill((0, 0, 0, 180))
-        screen.blit(_overlay, (0, 0))
+        # Overlay (cached alpha surface for modal dimming)
+        if self._overlay_surf is None:
+            self._overlay_surf = pygame.Surface((TL.W, TL.H), pygame.SRCALPHA)
+            self._overlay_surf.fill((0, 0, 0, 180))
+        screen.blit(self._overlay_surf, (0, 0))
         # Centered panel
         _pw = int(TL.W * 0.32)
         _ph = int(TL.H * 0.32)
@@ -167,8 +169,11 @@ class RoadmapState(State):
 
 
 class DifficultyState(State):
+    _DIFF_VALS = [0.5, 1.0, 1.5, 2.0]
+    _DIFF_COUNT = 4
     def enter(self, **kwargs):
-        self.cursor = [0.5, 1.0, 1.5].index(self.app.save_data.get("difficulty", 1.0))
+        _cur_diff = self.app.save_data.get("difficulty", 1.0)
+        self.cursor = self._DIFF_VALS.index(_cur_diff) if _cur_diff in self._DIFF_VALS else 1
         self._card_rects = {}; self._footer_rects = []
     def handle_events(self, event):
         if event.type == pygame.MOUSEMOTION:
@@ -181,8 +186,7 @@ class DifficultyState(State):
             for ci, r in self._card_rects.items():
                 if r.collidepoint(mx, my):
                     self.cursor = ci
-                    diff_vals = [0.5, 1.0, 1.5]
-                    self.app.save_data["difficulty"] = diff_vals[ci]; self.app.save_game()
+                    self.app.save_data["difficulty"] = self._DIFF_VALS[ci]; self.app.save_game()
                     self.app.change_state("MENU"); return
             # Footer clicks
             _footer_key_map = {"ESC": pygame.K_ESCAPE, "ENTER": pygame.K_RETURN}
@@ -195,14 +199,14 @@ class DifficultyState(State):
             return
         if event.type == pygame.KEYDOWN:
             if event.key == pygame.K_ESCAPE: self.app.change_state("MENU")
-            elif event.key == pygame.K_UP: self.cursor = (self.cursor - 1) % 3
-            elif event.key == pygame.K_DOWN: self.cursor = (self.cursor + 1) % 3
+            elif event.key == pygame.K_UP: self.cursor = (self.cursor - 1) % self._DIFF_COUNT
+            elif event.key == pygame.K_DOWN: self.cursor = (self.cursor + 1) % self._DIFF_COUNT
             elif event.key == pygame.K_RETURN:
-                diff_vals = [0.5, 1.0, 1.5]
-                self.app.save_data["difficulty"] = diff_vals[self.cursor]; self.app.save_game(); self.app.change_state("MENU")
+                self.app.save_data["difficulty"] = self._DIFF_VALS[self.cursor]; self.app.save_game(); self.app.change_state("MENU")
             elif event.key == pygame.K_1: self.app.save_data["difficulty"] = 0.5; self.app.save_game(); self.app.change_state("MENU")
             elif event.key == pygame.K_2: self.app.save_data["difficulty"] = 1.0; self.app.save_game(); self.app.change_state("MENU")
             elif event.key == pygame.K_3: self.app.save_data["difficulty"] = 1.5; self.app.save_game(); self.app.change_state("MENU")
+            elif event.key == pygame.K_4: self.app.save_data["difficulty"] = 2.0; self.app.save_game(); self.app.change_state("MENU")
     def draw(self, screen):
         sd = self.app.save_data
         diff = sd.get("difficulty", 1.0)
@@ -213,20 +217,26 @@ class DifficultyState(State):
 
         _cr = TL.content_rect()
 
-        # ── Difficulty cards — centered, compact ──
-        _card_h = 120
+        # ── Difficulty cards — 4 levels with AI mode ──
+        _card_h = 100
         _card_gap = TL.GAP
-        _total_h = _card_h * 3 + _card_gap * 2
+        _total_h = _card_h * self._DIFF_COUNT + _card_gap * (self._DIFF_COUNT - 1)
         _cards_top = _cr.y + (_cr.h - _total_h) // 2
         _card_w = min(_cr.w - TL.PAD * 2, 1400)
         _card_x = _cr.x + (_cr.w - _card_w) // 2
 
-        _descs = {0.5: "Reduced enemy count and damage. Good for learning.",
-                  1.0: "Standard combat intensity. The intended experience.",
-                  1.5: "More enemies, more damage, less mercy."}
-        _cards = [(0.5, "RECON (EASY)", CLR.GREEN),
-                  (1.0, "STRIKE (NORMAL)", CLR.CYAN),
-                  (1.5, "OVERKILL (HARD)", CLR.RED)]
+        _descs = {
+            0.5: "Reduced enemy count and damage. Good for learning.",
+            1.0: "Standard combat intensity. The intended experience.",
+            1.5: "More enemies, more damage, less mercy.",
+            2.0: "Maximum threat. Adaptive AI learns your every move.",
+        }
+        _cards = [
+            (0.5, "RECON (EASY)", CLR.GREEN),
+            (1.0, "STRIKE (NORMAL)", CLR.CYAN),
+            (1.5, "OVERKILL (HARD)", CLR.RED),
+            (2.0, "EXTINCTION (NIGHTMARE)", (255, 60, 255)),
+        ]
 
         self._card_rects = {}
         for i, (d, _name, _col) in enumerate(_cards):
@@ -249,9 +259,9 @@ class DifficultyState(State):
                 pygame.draw.rect(screen, CLR.BORDER, _card_r, 1, border_radius=4)
 
             _draw_col = _col if _is_sel else CLR.mix(_col, 0.65)
-            # Name — vertically centered in top half of card
+            # Name — top section of card
             _ns = TF.TITLE_SM.render(_name, True, _draw_col)
-            _name_y = _ry + _card_h // 2 - _ns.get_height() - 4
+            _name_y = _ry + 12
             screen.blit(_ns, (_card_r.x + 30, _name_y))
 
             # ACTIVE badge
@@ -259,13 +269,29 @@ class DifficultyState(State):
                 t_draw_badge(screen, "ACTIVE", TF.BODY_MICRO, _col, _col,
                              _card_r.right - 110, _name_y + 4)
 
-            # Description — bottom half of card
+            # AI mode badge — right side, below name
+            _ai_mode_key = AI_DIFFICULTY_MAP.get(d, "OFF")
+            _ai_mode_info = AI_MODES.get(_ai_mode_key, {})
+            _ai_label = f"AI: {_ai_mode_info.get('label', 'OFF')}"
+            _ai_color = _ai_mode_info.get("color", (100, 100, 100))
+            _ai_desc_col = _ai_color if _is_sel else CLR.mix(tuple(_ai_color), 0.5)
+            t_draw_badge(screen, _ai_label, TF.BODY_MICRO, _ai_desc_col, _ai_desc_col,
+                         _card_r.right - 200, _name_y + 30)
+
+            # Description — bottom section of card
             _desc_col = CLR.TEXT if _is_sel else CLR.DIM
             _desc_raw = _descs[d]
             _df = TF.BODY_SM if TF.BODY_SM.size(_desc_raw)[0] <= _card_w - 60 else TF.BODY_XS
-            screen.blit(_df.render(_desc_raw, True, _desc_col), (_card_r.x + 30, _ry + _card_h // 2 + 4))
+            screen.blit(_df.render(_desc_raw, True, _desc_col), (_card_r.x + 30, _ry + _card_h - 30))
 
-        self._footer_rects = t_footer(screen, [("UP/DN", "Select"), ("ENTER", "Confirm"), ("ESC", "Back")])
+            # AI algorithm description (when selected)
+            if _is_sel and _ai_mode_key != "OFF":
+                _ai_algo_desc = _ai_mode_info.get("desc", "")
+                _adf = TF.BODY_XS if TF.BODY_XS.size(_ai_algo_desc)[0] <= _card_w - 260 else TF.BODY_MICRO
+                _ai_algo_s = _adf.render(_ai_algo_desc, True, _ai_desc_col)
+                screen.blit(_ai_algo_s, (_card_r.x + 30, _ry + _card_h - 52))
+
+        self._footer_rects = t_footer(screen, [("UP/DN", "Select"), ("ENTER", "Confirm"), ("1-4", "Quick Select"), ("ESC", "Back")])
 
 
 class ControlsState(State):
@@ -606,7 +632,7 @@ class MainMenuState(State):
         self._footer_rects = []
     def _max_items(self):
         cp = self.app.save_data.get("checkpoint_wave", 1)
-        return 13 if cp > 1 else 12
+        return 14 if cp > 1 else 13
     def handle_events(self, event):
         if event.type == pygame.KEYDOWN:
             diff = self.app.save_data.get("difficulty", 1.0)
@@ -615,18 +641,25 @@ class MainMenuState(State):
             if event.key == pygame.K_UP: self.cursor = (self.cursor - 1) % max_i
             elif event.key == pygame.K_DOWN: self.cursor = (self.cursor + 1) % max_i
             elif event.key == pygame.K_RETURN:
-                actions = {0:"SHOP",1:"ARMORY",2:"GARAGE",3:"RESEARCH_TREE",4:"CAMPAIGN",5:"LIBRARY",6:"ROADMAP",7:"DIFFICULTY",9:"GUIDE"}
+                actions = {0:"SHOP",1:"ARMORY",2:"GARAGE",3:"RESEARCH_TREE",4:"CAMPAIGN",5:"LIBRARY",6:"ROADMAP",7:"DIFFICULTY",9:"CODEX",10:"GUIDE"}
                 if self.cursor in actions:
                     self.app.change_state(actions[self.cursor])
                 elif self.cursor == 8:
                     # Boss Rush — set mode and start
                     self.app.save_data["game_mode"] = "boss_rush"; self.app.save_game()
                     self.app.change_state("PLAYING", diff=diff, start_wave=1)
-                elif self.cursor == 10:
-                    self.app.save_data["game_mode"] = "campaign"; self.app.save_game()
+                elif self.cursor == 11:
+                    self.app.save_data["game_mode"] = "campaign"
+                    self.app.save_data.pop("active_campaign", None)
+                    self.app.save_data.pop("active_mission", None)
+                    self.app.save_game()
                     self.app.change_state("PLAYING", diff=diff, start_wave=cp)
-                elif self.cursor == 11 and cp > 1:
-                    self.app.save_data["game_mode"] = "campaign"; self.app.save_game()
+                elif self.cursor == 12 and cp > 1:
+                    self.app.save_data["game_mode"] = "campaign"
+                    self.app.save_data.pop("active_campaign", None)
+                    self.app.save_data.pop("active_mission", None)
+                    self.app.save_data["checkpoint_wave"] = 1
+                    self.app.save_game()
                     self.app.change_state("PLAYING", diff=diff, start_wave=1)
                 elif self.cursor == self._max_items() - 1:
                     self.app.change_state("QUIT_CONFIRM")
@@ -636,10 +669,14 @@ class MainMenuState(State):
             elif event.key == pygame.K_w: self.app.change_state("RESEARCH_TREE")
             elif event.key == pygame.K_c: self.app.change_state("CAMPAIGN")
             elif event.key == pygame.K_b: self.app.change_state("LIBRARY")
+            elif event.key == pygame.K_x: self.app.change_state("CODEX")
             elif event.key == pygame.K_r: self.app.change_state("ROADMAP")
             elif event.key == pygame.K_d: self.app.change_state("DIFFICULTY")
             elif event.key == pygame.K_SPACE:
-                self.app.save_data["game_mode"] = "campaign"; self.app.save_game()
+                self.app.save_data["game_mode"] = "campaign"
+                self.app.save_data.pop("active_campaign", None)
+                self.app.save_data.pop("active_mission", None)
+                self.app.save_game()
                 self.app.change_state("PLAYING", diff=diff, start_wave=cp)
             elif event.key == pygame.K_F5:
                 self.app.save_game(); self.save_flash = 90
@@ -732,8 +769,8 @@ class MainMenuState(State):
         t_stat_row(screen, _lx, _ry + 108, _cw, "MATERIALS", str(_total_mats), value_color=CLR.BLUE)
 
         diff = sd.get("difficulty", 1.0)
-        _dn = {0.5: "RECON", 1.0: "STRIKE", 1.5: "OVERKILL"}.get(diff, "CUSTOM")
-        _dc = {0.5: CLR.GREEN, 1.0: CLR.CYAN, 1.5: CLR.RED}.get(diff, CLR.TEXT)
+        _dn = {0.5: "RECON", 1.0: "STRIKE", 1.5: "OVERKILL", 2.0: "EXTINCTION"}.get(diff, "CUSTOM")
+        _dc = {0.5: CLR.GREEN, 1.0: CLR.CYAN, 1.5: CLR.RED, 2.0: (255, 60, 255)}.get(diff, CLR.TEXT)
         t_stat_row(screen, _rx, _ry, _cw, "DIFFICULTY", _dn, value_color=_dc)
         t_stat_row(screen, _rx, _ry + 36, _cw, "CHASSIS", sd["current_chassis"], value_color=CLR.CYAN)
         t_stat_row(screen, _rx, _ry + 72, _cw, "COPILOT", sd["current_copilot"], value_color=CLR.PURPLE)
@@ -759,7 +796,7 @@ class MainMenuState(State):
                         ("CAMPAIGN", CLR.ORANGE)]
         _nav_items_r = [("LIBRARY", CLR.BLUE), ("ROADMAP", CLR.GOLD),
                         ("DIFFICULTY", _dc), ("BOSS RUSH", CLR.ORANGE),
-                        ("GUIDE", CLR.GREEN)]
+                        ("CODEX", CLR.GOLD), ("GUIDE", CLR.GREEN)]
 
         self._click_rects = {}
         for i, (_label, _col) in enumerate(_nav_items_l):
@@ -779,7 +816,7 @@ class MainMenuState(State):
         _deploy_y = _nav_y + max(len(_nav_items_l), len(_nav_items_r)) * _item_h + 20
         pygame.draw.line(screen, CLR.BORDER, (_cx - 300, _deploy_y - 10), (_cx + 300, _deploy_y - 10), 1)
         _pulse = abs(math.sin(pygame.time.get_ticks() * 0.003))
-        _is_deploy_sel = cursor == 10
+        _is_deploy_sel = cursor == 11
         _btn_w = 500
         _btn_h = 56
         _btn_x = _cx - _btn_w // 2
@@ -802,12 +839,12 @@ class MainMenuState(State):
         _dc2 = CLR.GREEN if _is_deploy_sel else CLR.mix(CLR.GREEN, 0.65)
         _ds = TF.TITLE_MD.render(_deploy_label, True, _dc2)
         screen.blit(_ds, (_cx - _ds.get_width() // 2, _deploy_y + (_btn_h - _ds.get_height()) // 2))
-        self._click_rects[10] = _deploy_r
+        self._click_rects[11] = _deploy_r
 
         # NEW GAME (only if checkpoint)
         if cp > 1:
             _new_y = _deploy_y + _btn_h + 10
-            _is_new_sel = cursor == 11
+            _is_new_sel = cursor == 12
             _new_r = pygame.Rect(_cx - 120, _new_y, 240, 36)
             if _is_new_sel:
                 pygame.draw.rect(screen, CLR.mix(CLR.CYAN, 0.08), _new_r, border_radius=4)
@@ -815,12 +852,12 @@ class MainMenuState(State):
             _nc = CLR.CYAN if _is_new_sel else CLR.DIM
             _ns = TF.BODY_SM.render("NEW GAME", True, _nc)
             screen.blit(_ns, (_cx - _ns.get_width() // 2, _new_y + 8))
-            self._click_rects[11] = _new_r
+            self._click_rects[12] = _new_r
             _quit_y = _new_y + 46
-            _quit_idx = 12
+            _quit_idx = 13
         else:
             _quit_y = _deploy_y + _btn_h + 18
-            _quit_idx = 11
+            _quit_idx = 12
 
         # Quit option
         _is_quit_sel = cursor == _quit_idx
@@ -868,12 +905,13 @@ class MainMenuState(State):
 # =====================================================================
 
 class ShopState(State):
-    TAB_COUNT = 6
+    TAB_COUNT = 7
     SHIP_KEYS = ["health", "speed", "dash", "ammo", "magnet", "hardlight", "regen"]
     COMBAT_KEYS = ["scrapper", "thrift", "overcharge", "bargain", "credit_boost", "crit", "mat_find", "multi_drop"]
     GEAR_KEYS = list(SHOP_EQUIPMENT.keys())
     ALIEN_KEYS = list(SHOP_ALIEN_TECH.keys())
     SUPPLY_KEYS = list(SHOP_SUPPLIES.keys())
+    MERC_KEYS = list(SHOP_MERCS.keys())
     def enter(self, **kwargs):
         self.cursor = 0; self.tab = 0; self.msg = ""; self.msg_timer = 0
         self._row_rects = {}; self._tab_rects = {}; self._footer_rects = []
@@ -883,11 +921,12 @@ class ShopState(State):
         elif self.tab == 3: return self.GEAR_KEYS
         elif self.tab == 4: return self.ALIEN_KEYS
         elif self.tab == 5: return self.SUPPLY_KEYS
+        elif self.tab == 6: return self.MERC_KEYS
         return []
     def handle_events(self, event):
         if event.type == pygame.MOUSEMOTION:
             mx, my = self.app.mouse_pos()
-            if self.tab in (0, 1, 3, 4, 5):
+            if self.tab in (0, 1, 3, 4, 5, 6):
                 for ri, r in self._row_rects.items():
                     if r.collidepoint(mx, my): self.cursor = ri; break
             return
@@ -900,7 +939,7 @@ class ShopState(State):
                     if _keys: self.cursor = min(self.cursor, len(_keys) - 1)
                     else: self.cursor = 0
                     return
-            if self.tab in (0, 1, 3, 4, 5):
+            if self.tab in (0, 1, 3, 4, 5, 6):
                 for ri, r in self._row_rects.items():
                     if r.collidepoint(mx, my):
                         self.cursor = ri
@@ -1051,6 +1090,28 @@ class ShopState(State):
                     _purchased[k] = _cur_qty + 1; sd["purchased_supplies"] = _purchased
                     self.msg = f"STOCKED: {_item['name']} ({_cur_qty+1}/{_item['max_qty']})"; self.msg_timer = 90
                     self.app.save_game()
+            elif self.tab == 6:
+                keys_list = self.MERC_KEYS
+                if not keys_list: return
+                if event.key == pygame.K_UP: self.cursor = (self.cursor - 1) % len(keys_list)
+                elif event.key == pygame.K_DOWN: self.cursor = (self.cursor + 1) % len(keys_list)
+                elif event.key == pygame.K_RETURN:
+                    k = keys_list[self.cursor]; sd = self.app.save_data
+                    _disc = sd.get("discovered_shop_items", [])
+                    if k not in _disc:
+                        self.msg = "NOT YET DISCOVERED"; self.msg_timer = 60; return
+                    _item = SHOP_MERCS[k]
+                    _purchased = sd.get("purchased_supplies", {})
+                    _cur_qty = _purchased.get(k, 0)
+                    if _cur_qty >= _item["max_qty"]:
+                        self.msg = "ALREADY HIRED FOR THIS RUN"; self.msg_timer = 60; return
+                    _cost = _item["cost"]
+                    if sd["credits"] < _cost:
+                        self.msg = f"NEED {_cost - sd['credits']} MORE CREDITS"; self.msg_timer = 60; return
+                    sd["credits"] -= _cost
+                    _purchased[k] = _cur_qty + 1; sd["purchased_supplies"] = _purchased
+                    self.msg = f"HIRED: {_item['name']}!"; self.msg_timer = 90
+                    self.app.save_game()
     def draw(self, screen):
         ui = self.app.ui; L = ui.layout
         sd = self.app.save_data
@@ -1059,7 +1120,8 @@ class ShopState(State):
         # ── Resource bar + header with tabs ──
         t_res_bar(screen, sd)
         _tab_data = [("SHIP", CLR.BLUE), ("COMBAT", CLR.ORANGE), ("DRONES", CLR.GOLD),
-                     ("GEAR", CLR.GREEN), ("ALIEN TECH", CLR.PURPLE), ("SUPPLIES", CLR.CYAN)]
+                     ("GEAR", CLR.GREEN), ("ALIEN TECH", CLR.PURPLE), ("SUPPLIES", CLR.CYAN),
+                     ("MERCENARIES", CLR.RED)]
         t_header(screen, "SHOP", CLR.CYAN, _tab_data, self.tab)
 
         # Tab rects for mouse (matches right-aligned header rendering)
@@ -1696,10 +1758,163 @@ class ShopState(State):
                 screen.blit(TF.BODY_SM.render(_hint, True, CLR.ORANGE), (_dp_r.x + TL.PAD, _sy))
             screen.set_clip(_prev_clip)
 
+        elif self.tab == 6:
+            # === MERCENARIES tab (hireable combat squads) ===
+            _keys = self.MERC_KEYS
+            _cursor = self.cursor
+            _disc = sd.get("discovered_shop_items", [])
+            _purchased = sd.get("purchased_supplies", {})
+            _list_y = _cr.y + TL.GAP
+            _avail_h = _cr.h - TL.GAP * 2
+            _row_h = max(70, min(100, _avail_h // max(len(_keys), 1)))
+            self._row_rects = {}
+
+            # --- Mercs banner ---
+            _ban_r = pygame.Rect(_lx, _cr.y, _lw - 8, 28)
+            pygame.draw.rect(screen, CLR.mix(CLR.RED, 0.08), _ban_r)
+            _ban_t = TF.BODY_MICRO.render("Hire combat squads  --  deploy with F5-F9 during combat", True, CLR.RED)
+            screen.blit(_ban_t, (_ban_r.centerx - _ban_t.get_width() // 2, _ban_r.y + 6))
+            _list_y += 32
+
+            _merc_type_colors = {"merc_strike": (255, 160, 40), "merc_heavy": (80, 140, 255),
+                                 "merc_bomber": (255, 80, 60), "merc_sniper": (60, 255, 80),
+                                 "merc_swarm": (255, 240, 80)}
+
+            _prev_clip = screen.get_clip()
+            screen.set_clip(pygame.Rect(_lx, _list_y - 4, _lw, _cr.h - 32))
+            for _idx, _k in enumerate(_keys):
+                _item = SHOP_MERCS[_k]
+                _is_disc = _k in _disc
+                _cur_qty = _purchased.get(_k, 0)
+                _max_qty = _item["max_qty"]
+                _is_hired = _cur_qty >= _max_qty
+                _is_sel = _cursor == _idx
+                _y = _list_y + _idx * _row_h
+                _ir = pygame.Rect(_lx, _y, _lw - 8, _row_h - 4)
+                self._row_rects[_idx] = _ir
+
+                _merc_col = _merc_type_colors.get(_k, CLR.RED)
+                if not _is_disc:
+                    _rc = CLR.DIM
+                elif _is_hired:
+                    _rc = CLR.GOLD
+                else:
+                    _rc = _merc_col
+
+                _bg = CLR.mix(_rc, 0.08) if _is_sel else CLR.PANEL2
+                pygame.draw.rect(screen, _bg, _ir)
+                pygame.draw.line(screen, CLR.BORDER2, _ir.bottomleft, _ir.bottomright, 1)
+                _bar_alpha = 1.0 if _is_sel else 0.4
+                _bar_c = tuple(max(0, min(255, int(c * _bar_alpha))) for c in _rc[:3])
+                pygame.draw.rect(screen, _bar_c, pygame.Rect(_lx, _y, 7, _row_h - 4))
+
+                if _is_disc:
+                    _nc = _rc if _is_sel else (CLR.TEXT if not _is_hired else CLR.GOLD)
+                    screen.blit(TF.BODY_MD.render(_item["name"], True, _nc), (_lx + 22, _y + 8))
+                    # Deploy key badge
+                    _deploy_key = MERC_KEY_LABELS.get(_item["value"], "")
+                    if _deploy_key:
+                        t_draw_badge(screen, f"[{_deploy_key}]", TF.BODY_MICRO, _merc_col, _merc_col,
+                                     _lx + 22 + TF.BODY_MD.size(_item["name"])[0] + 12, _y + 10)
+                    # Status badge
+                    if _is_hired:
+                        _badge_txt = "HIRED"
+                        t_draw_badge(screen, _badge_txt, TF.BODY_MICRO, CLR.GOLD, CLR.GOLD,
+                                     _ir.right - TF.BODY_MICRO.size(_badge_txt)[0] - 36, _y + 8)
+                    else:
+                        _badge_txt = f"{_item['cost']}cr"
+                        _badge_col = CLR.GOLD if _credits >= _item["cost"] else CLR.RED
+                        t_draw_badge(screen, _badge_txt, TF.BODY_MICRO, _badge_col, _badge_col,
+                                     _ir.right - TF.BODY_MICRO.size(_badge_txt)[0] - 36, _y + 8)
+                    # Description
+                    _desc = _item["desc"]
+                    _dw = _lw - 60
+                    _df = TF.BODY_XS if TF.BODY_XS.size(_desc)[0] <= _dw else TF.BODY_MICRO
+                    screen.blit(_df.render(_desc, True, CLR.DIM), (_lx + 22, _y + 34))
+                else:
+                    screen.blit(TF.BODY_MD.render("???", True, CLR.DIM), (_lx + 22, _y + 8))
+                    _cond = DISCOVERY_CONDITIONS.get(_item.get("discover", ""), {})
+                    _hint = _cond.get("hint", "Unknown")
+                    screen.blit(TF.BODY_MICRO.render(_hint, True, CLR.DIM2), (_lx + 22, _y + 34))
+            screen.set_clip(_prev_clip)
+
+            # Right detail panel
+            _dp_r = pygame.Rect(_rx + TL.PAD, _cr.y + TL.PAD, _rw - TL.PAD * 2, _cr.h - TL.PAD * 2)
+            _prev_clip = screen.get_clip()
+            screen.set_clip(pygame.Rect(_rx, _cr.y, _rw, _cr.h))
+            t_draw_panel(screen, _dp_r, accent_color=_tab_color, accent_side='top')
+
+            _k = _keys[_cursor]
+            _item = SHOP_MERCS[_k]
+            _is_disc = _k in _disc
+            _cur_qty = _purchased.get(_k, 0)
+            _is_hired = _cur_qty >= _item["max_qty"]
+            _merc_col = _merc_type_colors.get(_k, CLR.RED)
+
+            _sy = _dp_r.y + 14
+            if _is_disc:
+                # Header
+                _ns = TF.TITLE_SM.render(_item["name"], True, _merc_col)
+                screen.blit(_ns, (_dp_r.x + TL.PAD, _sy))
+                _sy += _ns.get_height() + 4
+                _status_txt = "HIRED FOR THIS RUN" if _is_hired else "Available for hire"
+                _status_col = CLR.GOLD if _is_hired else CLR.DIM
+                screen.blit(TF.BODY_MICRO.render(_status_txt, True, _status_col), (_dp_r.x + TL.PAD, _sy))
+                _sy += TF.BODY_MICRO.get_height() + 12
+
+                # Squad info section
+                _sy = t_draw_section(screen, "SQUAD INFO", TF.BODY_MICRO, _dp_r.x + TL.PAD, _sy, _dp_r.w - TL.PAD * 2)
+                _merc_stats = MERC_STATS.get(_item["value"], {})
+                _sy = t_stat_row(screen, _dp_r.x + TL.PAD, _sy, _dp_r.w - TL.PAD * 2,
+                                 "Ships", str(_merc_stats.get("count", "?")), value_color=CLR.TEXT)
+                _sy = t_stat_row(screen, _dp_r.x + TL.PAD, _sy, _dp_r.w - TL.PAD * 2,
+                                 "HP Each", str(_merc_stats.get("hp", "?")), value_color=CLR.GREEN)
+                _sy = t_stat_row(screen, _dp_r.x + TL.PAD, _sy, _dp_r.w - TL.PAD * 2,
+                                 "Damage", str(_merc_stats.get("dmg", "?")), value_color=CLR.RED)
+                if _merc_stats.get("duration"):
+                    _dur_s = f"{_merc_stats['duration'] / 60:.0f}s"
+                    _sy = t_stat_row(screen, _dp_r.x + TL.PAD, _sy, _dp_r.w - TL.PAD * 2,
+                                     "Duration", _dur_s, value_color=CLR.CYAN)
+                _sy = t_stat_row(screen, _dp_r.x + TL.PAD, _sy, _dp_r.w - TL.PAD * 2,
+                                 "Deploy Key", f"[{MERC_KEY_LABELS.get(_item['value'], '?')}]", value_color=_merc_col)
+                _sy += 12
+
+                # Effect section
+                _sy = t_draw_section(screen, "DESCRIPTION", TF.BODY_MICRO, _dp_r.x + TL.PAD, _sy, _dp_r.w - TL.PAD * 2)
+                _lines = ui.wrap_text(TF.BODY_SM, _item["desc"], _dp_r.w - TL.PAD * 3)
+                for _ltxt in _lines:
+                    screen.blit(TF.BODY_SM.render(_ltxt, True, CLR.TEXT), (_dp_r.x + TL.PAD, _sy))
+                    _sy += TF.BODY_SM.get_height() + 4
+                _sy += 12
+
+                # Action button
+                _btn_r = pygame.Rect(_dp_r.x + TL.PAD, _sy, _dp_r.w - TL.PAD * 2, 48)
+                if _is_hired:
+                    _btn_col = CLR.GOLD; _bt = "ALREADY HIRED"
+                else:
+                    _cost = _item["cost"]
+                    _can_buy = _credits >= _cost
+                    _btn_col = CLR.GREEN if _can_buy else CLR.RED
+                    _bt = f"HIRE  {_cost}cr" if _can_buy else f"NEED {_cost - _credits} MORE"
+                pygame.draw.rect(screen, CLR.mix(_btn_col, 0.1), _btn_r, border_radius=4)
+                pygame.draw.rect(screen, CLR.mix(_btn_col, 0.35), _btn_r, 1, border_radius=4)
+                _bs = TF.TITLE_XS.render(_bt, True, _btn_col)
+                screen.blit(_bs, _bs.get_rect(center=_btn_r.center))
+            else:
+                # Undiscovered detail
+                _qs = TF.TITLE_LG.render("???", True, CLR.DIM)
+                screen.blit(_qs, (_dp_r.x + TL.PAD, _sy))
+                _sy += _qs.get_height() + 12
+                _cond = DISCOVERY_CONDITIONS.get(_item.get("discover", ""), {})
+                _hint = _cond.get("hint", "Unknown condition")
+                _sy = t_draw_section(screen, "UNLOCK REQUIREMENT", TF.BODY_MICRO, _dp_r.x + TL.PAD, _sy, _dp_r.w - TL.PAD * 2)
+                screen.blit(TF.BODY_SM.render(_hint, True, CLR.ORANGE), (_dp_r.x + TL.PAD, _sy))
+            screen.set_clip(_prev_clip)
+
         # Message popup
         if self.msg_timer > 0:
             self.msg_timer -= 1
-            _mc = CLR.GREEN if ("UPGRADED" in self.msg or "PURCHASED" in self.msg or "ACQUIRED" in self.msg or "STOCKED" in self.msg) else CLR.RED
+            _mc = CLR.GREEN if ("UPGRADED" in self.msg or "PURCHASED" in self.msg or "ACQUIRED" in self.msg or "STOCKED" in self.msg or "HIRED" in self.msg) else CLR.RED
             _ms = TF.BODY_SM.render(self.msg, True, _mc)
             screen.blit(_ms, (TL.W // 2 - _ms.get_width() // 2, TL.H - 100))
 
@@ -1764,10 +1979,10 @@ class CopilotState(State):
                 _cp_boss = COPILOTS[sel].get("unlock_boss")
                 if _cp_boss and _cp_boss not in self.app.save_data.get("bosses_defeated", []):
                     self.msg = f"LOCKED: Defeat {_cp_boss} first"; self.msg_timer = 90; return
-                if sel in self.app.save_data["unlocked_copilots"]: self.app.save_data[save_key] = sel
-                elif self.app.save_data["credits"] >= COPILOTS[sel]["cost"]:
-                    self.app.save_data["credits"] -= COPILOTS[sel]["cost"]
-                    self.app.save_data["unlocked_copilots"].append(sel); self.app.save_data[save_key] = sel
+                if sel in self.app.save_data.get("unlocked_copilots", ["None"]): self.app.save_data[save_key] = sel
+                elif self.app.save_data.get("credits", 0) >= COPILOTS[sel]["cost"]:
+                    self.app.save_data["credits"] = self.app.save_data.get("credits", 0) - COPILOTS[sel]["cost"]
+                    self.app.save_data.setdefault("unlocked_copilots", ["None"]).append(sel); self.app.save_data[save_key] = sel
             elif event.key in [pygame.K_1,pygame.K_2,pygame.K_3,pygame.K_4,pygame.K_5]:
                 idx = event.key - pygame.K_1
                 c_list = ["None", "Vex", "Mira", "Jax", "Kael"]; sel = c_list[idx]
@@ -1777,15 +1992,15 @@ class CopilotState(State):
                 _cp_boss2 = COPILOTS[sel].get("unlock_boss")
                 if _cp_boss2 and _cp_boss2 not in self.app.save_data.get("bosses_defeated", []):
                     self.msg = f"LOCKED: Defeat {_cp_boss2} first"; self.msg_timer = 90; return
-                if sel in self.app.save_data["unlocked_copilots"]: self.app.save_data[save_key] = sel
-                elif self.app.save_data["credits"] >= COPILOTS[sel]["cost"]:
-                    self.app.save_data["credits"] -= COPILOTS[sel]["cost"]
-                    self.app.save_data["unlocked_copilots"].append(sel); self.app.save_data[save_key] = sel
+                if sel in self.app.save_data.get("unlocked_copilots", ["None"]): self.app.save_data[save_key] = sel
+                elif self.app.save_data.get("credits", 0) >= COPILOTS[sel]["cost"]:
+                    self.app.save_data["credits"] = self.app.save_data.get("credits", 0) - COPILOTS[sel]["cost"]
+                    self.app.save_data.setdefault("unlocked_copilots", ["None"]).append(sel); self.app.save_data[save_key] = sel
     def draw(self, screen):
         _wrap = self.app.ui.wrap_text  # only for word-wrap
         _max_seats = self._get_copilot_slots()
         _active_seat = self.active_seat
-        _credits = self.app.save_data["credits"]
+        _credits = self.app.save_data.get("credits", 0)
         _cp1 = self.app.save_data.get("current_copilot", "None")
         _cp2 = self.app.save_data.get("current_copilot_2", "None")
         _cursor = self.cursor
@@ -1798,10 +2013,13 @@ class CopilotState(State):
             "Vex": {"ability": "Lightning Strike", "detail": "Auto-targets the highest HP enemy with chain lightning. Great for focusing elite/boss targets.", "role": "DPS"},
             "Mira": {"ability": "Healing Aura", "detail": "+100% scrap drops from all kills. Passive healing over time. Best for long runs.", "role": "SUPPORT"},
             "Jax": {"ability": "Deflector Shield", "detail": "Periodically deploys a frontal shield that deletes incoming projectiles.", "role": "DEFENSE"},
-            "Kael": {"ability": "Boss Hunter", "detail": "Marks bosses for +50% damage. Reveals boss HP phase thresholds. Essential for boss rush.", "role": "HUNTER"}
+            "Kael": {"ability": "Boss Hunter", "detail": "Marks bosses for +50% damage. Reveals boss HP phase thresholds. Essential for boss rush.", "role": "HUNTER"},
+            "Nova": {"ability": "Solar Flare", "detail": "Every 5 seconds, erupts in a plasma nova dealing 3 damage to all enemies within 150px. Damages you for 1 HP if too close. High risk, high reward.", "role": "DPS"},
+            "Zara": {"ability": "Time Fracture", "detail": "When you take damage, all enemies within 200px are slowed by 60% for 3 seconds. Also briefly reveals all enemy positions. A defensive panic button.", "role": "SUPPORT"},
+            "Rex": {"ability": "Lucky Magnet", "detail": "Doubles your pickup collection radius. Every pickup has a 25% chance to give double value. Stacks with magnet research. The gambler's best friend.", "role": "UTILITY"},
         }
-        _role_cols = {"DPS": CLR.RED, "SUPPORT": CLR.GREEN, "DEFENSE": CLR.CYAN, "HUNTER": CLR.ORANGE, "NONE": CLR.DIM}
-        _c_list = ["None", "Vex", "Mira", "Jax", "Kael"]
+        _role_cols = {"DPS": CLR.RED, "SUPPORT": CLR.GREEN, "DEFENSE": CLR.CYAN, "HUNTER": CLR.ORANGE, "UTILITY": (50, 220, 180), "NONE": CLR.DIM}
+        _c_list = ["None", "Vex", "Mira", "Jax", "Kael", "Nova", "Zara", "Rex"]
 
         # ── Resource bar + header ──
         t_res_bar(screen, sd)
@@ -1820,8 +2038,8 @@ class CopilotState(State):
             for _si in range(_max_seats):
                 self._seat_rects[_si] = pygame.Rect(_cr.x + _si * (_stw + TL.GAP), _cr.y - TL.HDR_H, _stw, TL.HDR_H)
 
-        # ── Two-column layout ──
-        _lw = int(_cr.w * 0.55)
+        # ── Two-column layout (45% list / 55% detail) ──
+        _lw = int(_cr.w * 0.45)
         _rw = _cr.w - _lw
         _lx = _cr.x
         _rx = _cr.x + _lw
@@ -1852,7 +2070,8 @@ class CopilotState(State):
         # Copilot rows (cursor 1-4)
         _copilot_y = _list_y + _solo_h + TL.GAP
         _avail_h = _cr.bottom - _copilot_y - TL.GAP
-        _row_h = max(90, min(120, _avail_h // 4))
+        _num_copilots = max(1, len([n for n in _c_list if n != "None"]))
+        _row_h = max(80, min(110, _avail_h // _num_copilots))
 
         for _idx, _name in enumerate(_c_list):
             if _name == "None":
@@ -1897,49 +2116,64 @@ class CopilotState(State):
             if _active:
                 pygame.draw.rect(screen, _data["color"], pygame.Rect(_lx + _lw - 11, _y, 4, _row_h - 4))
 
-            # Number badge
+            # --- Compute row layout zones (top-down, no overlap) ---
+            _content_x = _lx + 52       # left edge after number badge
+            _right_reserved = 120       # space for badge + sprite on right
+            _text_max_w = _lw - 52 - _right_reserved - TL.MICRO
+            _rh = _row_h - 4           # usable row height (minus bottom gap)
+            _name_h = TF.BODY_SM.get_height()
+            _ab_h = TF.BODY_MICRO.get_height()
+            _desc_line_h = TF.BODY_MICRO.get_height() + 1
+            # Zones: [name_zone] [desc_zone] [ability_zone]
+            _name_zone = _name_h + 4          # name + small gap
+            _ab_zone = _ab_h + 6              # ability + bottom pad
+            _desc_zone = _rh - _name_zone - _ab_zone - 4  # remaining for description
+            _desc_max_lines = max(1, _desc_zone // _desc_line_h) if _desc_zone > 0 else 0
+            _name_top = _y + 4
+            _desc_top = _name_top + _name_zone
+            _ab_top = _y + _rh - _ab_zone + 2
+
+            # Number badge (vertically centered)
             _num_col = _data["color"] if _is_sel else CLR.BORDER2
-            pygame.draw.rect(screen, _num_col, (_lx + 14, _y + 8, 32, _row_h - 20), 0, 4)
+            pygame.draw.rect(screen, _num_col, (_lx + 14, _y + 8, 32, _rh - 16), 0, 4)
             _ns = TF.TITLE_SM.render(str(_idx + 1), True, CLR.BG if _is_sel else CLR.DIM)
-            screen.blit(_ns, (_lx + 22, _y + (_row_h - 4) // 2 - _ns.get_height() // 2))
+            screen.blit(_ns, (_lx + 22, _y + _rh // 2 - _ns.get_height() // 2))
 
-            # Role badge
-            t_draw_badge(screen, _role, TF.BODY_MICRO, _rc, _rc, _lx + 52, _y + 8)
+            # Name + role badge on first line
+            _name_font = TF.BODY_SM if TF.BODY_SM.size(_name)[0] <= _text_max_w - 80 else TF.BODY_XS
+            screen.blit(_name_font.render(_name, True, _name_col), (_content_x, _name_top))
+            _name_end_x = _content_x + _name_font.size(_name)[0] + TL.MICRO
+            t_draw_badge(screen, _role, TF.BODY_MICRO, _rc, _rc, _name_end_x, _name_top + 1)
 
-            # Name
-            _role_bw = TF.BODY_MICRO.size(_role)[0] + TL.PAD * 2
-            _name_x = _lx + 52 + _role_bw + 4
-            _name_max = _lx + _lw - _name_x - 110
-            _name_font = TF.BODY_MD if TF.BODY_MD.size(_name)[0] <= _name_max else TF.BODY_SM
-            screen.blit(_name_font.render(_name, True, _name_col), (_name_x, _y + 6))
-
-            # Description (wrapped, 2 lines)
+            # Description (dynamically computed line count)
             _dc = CLR.TEXT if _is_sel else CLR.DIM
-            _desc_lines = _wrap(TF.BODY_XS, _data["desc"], _lw - 130)
-            for _di, _dtxt in enumerate(_desc_lines[:2]):
-                screen.blit(TF.BODY_XS.render(_dtxt, True, _dc), (_lx + 52, _y + 30 + _di * 20))
+            _desc_lines = _wrap(TF.BODY_MICRO, _data["desc"], max(100, _text_max_w))
+            for _di, _dtxt in enumerate(_desc_lines[:_desc_max_lines]):
+                screen.blit(TF.BODY_MICRO.render(_dtxt, True, _dc), (_content_x, _desc_top + _di * _desc_line_h))
 
-            # Ability name / lock requirement
+            # Ability name / lock requirement (bottom-anchored, guaranteed no overlap)
+            _ab_max_w = _text_max_w
             if _cp_locked:
                 _lock_txt = f"Defeat {_cp_gate} to unlock"
                 _lock_col = CLR.RED if _is_sel else CLR.mix(CLR.RED, 0.6)
-                screen.blit(TF.BODY_XS.render(_lock_txt, True, _lock_col), (_lx + 52, _y + _row_h - 26))
+                _lock_f = TF.BODY_XS if TF.BODY_XS.size(_lock_txt)[0] <= _ab_max_w else TF.BODY_MICRO
+                screen.blit(_lock_f.render(_lock_txt, True, _lock_col), (_content_x, _ab_top))
             else:
                 _ab_name = _ability_details.get(_name, {}).get("ability", "")
                 _ab_col = _data["color"] if _is_sel else CLR.mix(_data["color"], 0.6)
                 _ab_txt = f"Ability: {_ab_name}"
-                _ab_font = TF.BODY_XS if TF.BODY_XS.size(_ab_txt)[0] <= _lw - 130 else TF.BODY_MICRO
-                screen.blit(_ab_font.render(_ab_txt, True, _ab_col), (_lx + 52, _y + _row_h - 26))
+                _ab_font = TF.BODY_XS if TF.BODY_XS.size(_ab_txt)[0] <= _ab_max_w else TF.BODY_MICRO
+                screen.blit(_ab_font.render(_ab_txt, True, _ab_col), (_content_x, _ab_top))
 
-            # Status badge (right side)
-            t_draw_badge(screen, _badge_txt, TF.BODY_MICRO, _badge_col, _badge_col, _lx + _lw - 110, _y + 8)
+            # Status badge (top-right of row)
+            t_draw_badge(screen, _badge_txt, TF.BODY_MICRO, _badge_col, _badge_col, _lx + _lw - _right_reserved, _name_top + 1)
 
-            # Sprite preview
+            # Sprite preview (vertically centered, right side)
             _sprite = get_sprite("copilot", _name)
             if _sprite:
-                _sz = min(_row_h - 20, 56)
+                _sz = min(_rh - 16, 48)
                 _preview = pygame.transform.scale(_sprite, (_sz, _sz))
-                screen.blit(_preview, (_lx + _lw - 64, _y + _row_h // 2 - _sz // 2))
+                screen.blit(_preview, (_lx + _lw - 56 - _sz // 2, _y + _rh // 2 - _sz // 2))
 
             self._copilot_rects[_idx] = _ir
 
@@ -2109,7 +2343,18 @@ class LabState(State):
         researched = sd.get("researched_items", [])
         if name in researched: return False, "DONE"
         if item["prereq"] and item["prereq"] not in researched: return False, "LOCKED"
+        # Check chassis prerequisite (mastery / super hull protocol items)
+        _req_ch = item.get("prereq_chassis")
+        if _req_ch and _req_ch not in sd.get("unlocked_chassis", []): return False, "CHASSIS"
+        # Check weapon prerequisite (weapon mastery items)
+        _req_wp = item.get("prereq_weapon")
+        if _req_wp and _req_wp not in sd.get("unlocked_weapons", []): return False, "WEAPON"
         if sd["scraps"] < item["scrap"] or sd["data_cores"] < item["cores"]: return False, "POOR"
+        # Check celestial material costs
+        _mats = item.get("mats", {})
+        _inv = sd.get("celestial_inventory", {})
+        for _mk, _mv in _mats.items():
+            if _inv.get(_mk, 0) < _mv: return False, "MATS"
         return True, "OK"
     def handle_events(self, event):
         keys = self._filtered_keys(); n = len(keys)
@@ -2191,12 +2436,36 @@ class LabState(State):
                     item = RESEARCH_LAB[sel]
                     self.app.save_data["scraps"] -= item["scrap"]
                     self.app.save_data["data_cores"] -= item["cores"]
+                    # Deduct celestial material costs
+                    _mats = item.get("mats", {})
+                    _inv = self.app.save_data.get("celestial_inventory", {})
+                    for _mk, _mv in _mats.items():
+                        _inv[_mk] = _inv.get(_mk, 0) - _mv
                     self.app.save_data.setdefault("researched_items", []).append(sel)
                     self.msg = f"RESEARCHED: {sel}!"
                     self.msg_timer = 150; self.app.save_game()
                 elif reason == "LOCKED":
                     prereq = RESEARCH_LAB[keys[self.cursor]]["prereq"]
                     self.msg = f"REQUIRES: {prereq}"
+                    self.msg_timer = 90
+                elif reason == "CHASSIS":
+                    _rch = RESEARCH_LAB[keys[self.cursor]].get("prereq_chassis", "???")
+                    self.msg = f"REQUIRES CHASSIS: {_rch}"
+                    self.msg_timer = 90
+                elif reason == "WEAPON":
+                    from settings import WEAPONS
+                    _rwp = RESEARCH_LAB[keys[self.cursor]].get("prereq_weapon")
+                    _wname = WEAPONS.get(_rwp, {}).get("name", f"Weapon #{_rwp}") if _rwp else "???"
+                    self.msg = f"REQUIRES WEAPON: {_wname}"
+                    self.msg_timer = 90
+                elif reason == "MATS":
+                    item = RESEARCH_LAB[keys[self.cursor]]
+                    _inv = self.app.save_data.get("celestial_inventory", {})
+                    _mat_needs = []
+                    for _mk, _mv in item.get("mats", {}).items():
+                        _deficit = _mv - _inv.get(_mk, 0)
+                        if _deficit > 0: _mat_needs.append(f"{_deficit} {_mk}")
+                    self.msg = f"NEED: {', '.join(_mat_needs)}"
                     self.msg_timer = 90
                 elif reason == "POOR":
                     item = RESEARCH_LAB[keys[self.cursor]]
@@ -2327,7 +2596,7 @@ class LabState(State):
             elif _done:
                 pygame.draw.rect(screen, CLR.mix(CLR.GREEN, 0.4), _ir, 1,
                                  border_radius=4)
-            elif _reason == "LOCKED":
+            elif _reason in ("LOCKED", "CHASSIS", "WEAPON"):
                 pygame.draw.rect(screen, CLR.mix(CLR.RED, 0.15), _ir, 1,
                                  border_radius=4)
             else:
@@ -2352,7 +2621,7 @@ class LabState(State):
                 _ln_font = TF.BODY_MICRO
             _name_col = (_tc if _is_sel
                          else (CLR.GREEN if _done
-                               else (CLR.TEXT if _reason != "LOCKED"
+                               else (CLR.TEXT if _reason not in ("LOCKED", "CHASSIS", "WEAPON")
                                      else CLR.DIM)))
             screen.blit(_ln_font.render(_name, True, _name_col),
                         (_lx + 50, _y + 4))
@@ -2373,10 +2642,16 @@ class LabState(State):
                              CLR.GREEN,
                              _ir.right - TF.BODY_MICRO.size("DONE")[0] - 36,
                              _y + 5)
-            elif _reason == "LOCKED":
-                t_draw_badge(screen, "LOCKED", TF.BODY_MICRO, CLR.RED,
+            elif _reason in ("LOCKED", "CHASSIS", "WEAPON"):
+                _lock_txt = "LOCKED" if _reason == "LOCKED" else ("CHASSIS" if _reason == "CHASSIS" else "WEAPON")
+                t_draw_badge(screen, _lock_txt, TF.BODY_MICRO, CLR.RED,
                              CLR.RED,
-                             _ir.right - TF.BODY_MICRO.size("LOCKED")[0] - 36,
+                             _ir.right - TF.BODY_MICRO.size(_lock_txt)[0] - 36,
+                             _y + 5)
+            elif _reason == "MATS":
+                t_draw_badge(screen, "MATS", TF.BODY_MICRO, CLR.ORANGE,
+                             CLR.ORANGE,
+                             _ir.right - TF.BODY_MICRO.size("MATS")[0] - 36,
                              _y + 5)
             else:
                 _cost_txt = f"{_item['scrap']}S {_item['cores']}C"
@@ -2444,7 +2719,10 @@ class LabState(State):
         _status_txt = ("RESEARCHED" if _done
                        else ("AVAILABLE" if _can
                              else ("LOCKED" if _reason == "LOCKED"
-                                   else "NEED RESOURCES")))
+                                   else ("NEED CHASSIS" if _reason == "CHASSIS"
+                                         else ("NEED WEAPON" if _reason == "WEAPON"
+                                               else ("NEED MATERIALS" if _reason == "MATS"
+                                                     else "NEED RESOURCES"))))))
         _status_col = (CLR.GREEN if _done
                        else (CLR.GOLD if _can else CLR.RED))
         _sts = TF.BODY_MICRO.render(_status_txt, True, _status_col)
@@ -2571,6 +2849,39 @@ class LabState(State):
                          _dp_r.w - TL.PAD * 2,
                          "Data Cores", f"{_item['cores']} (have {_cores})",
                          value_color=_core_col)
+        # Material costs (if any)
+        _mats_cost = _item.get("mats", {})
+        if _mats_cost:
+            _inv = sd.get("celestial_inventory", {})
+            for _mk, _mv in _mats_cost.items():
+                _mhave = _inv.get(_mk, 0)
+                _mc = CLR.GREEN if _mhave >= _mv else CLR.RED
+                _sy = t_stat_row(screen, _dp_r.x + TL.PAD, _sy,
+                                 _dp_r.w - TL.PAD * 2,
+                                 _mk, f"{_mv} (have {_mhave})",
+                                 value_color=_mc)
+        # Chassis prerequisite (super hull protocols / mastery items)
+        _req_ch = _item.get("prereq_chassis")
+        if _req_ch:
+            _ch_owned = _req_ch in sd.get("unlocked_chassis", [])
+            _ch_col = CLR.GREEN if _ch_owned else CLR.RED
+            _ch_status = "OWNED" if _ch_owned else "NOT OWNED"
+            _sy = t_stat_row(screen, _dp_r.x + TL.PAD, _sy,
+                             _dp_r.w - TL.PAD * 2,
+                             f"Chassis: {_req_ch}", _ch_status,
+                             value_color=_ch_col)
+        # Weapon prerequisite (weapon mastery items)
+        _req_wp = _item.get("prereq_weapon")
+        if _req_wp:
+            from settings import WEAPONS
+            _wp_owned = _req_wp in sd.get("unlocked_weapons", [])
+            _wp_col = CLR.GREEN if _wp_owned else CLR.RED
+            _wp_name = WEAPONS.get(_req_wp, {}).get("name", f"Weapon #{_req_wp}")
+            _wp_status = "OWNED" if _wp_owned else "NOT OWNED"
+            _sy = t_stat_row(screen, _dp_r.x + TL.PAD, _sy,
+                             _dp_r.w - TL.PAD * 2,
+                             f"Weapon: {_wp_name}", _wp_status,
+                             value_color=_wp_col)
         _sy += TL.GAP
 
         # ── Action button ──
@@ -2580,6 +2891,23 @@ class LabState(State):
         if not _done:
             if _reason == "LOCKED":
                 _btn_txt = f"REQUIRES: {_item['prereq']}"
+                _btn_col = CLR.RED
+            elif _reason == "CHASSIS":
+                _btn_txt = f"REQUIRES CHASSIS: {_item.get('prereq_chassis', '???')}"
+                _btn_col = CLR.RED
+            elif _reason == "WEAPON":
+                from settings import WEAPONS
+                _rwp = _item.get("prereq_weapon")
+                _wn = WEAPONS.get(_rwp, {}).get("name", f"Weapon #{_rwp}") if _rwp else "???"
+                _btn_txt = f"REQUIRES WEAPON: {_wn}"
+                _btn_col = CLR.RED
+            elif _reason == "MATS":
+                _inv2 = sd.get("celestial_inventory", {})
+                _mns = []
+                for _mk2, _mv2 in _item.get("mats", {}).items():
+                    _def2 = _mv2 - _inv2.get(_mk2, 0)
+                    if _def2 > 0: _mns.append(f"{_def2} {_mk2}")
+                _btn_txt = "NEED: " + ", ".join(_mns)
                 _btn_col = CLR.RED
             elif _can:
                 _btn_txt = "[ENTER] RESEARCH"
@@ -2631,8 +2959,8 @@ class LabState(State):
 
 class ArmoryState(State):
     TYPE_COLORS = {"KINETIC": KINETIC_COLOR, "ENERGY": ENERGY_COLOR, "EXPLOSIVE": EXPLOSIVE_COLOR, "ELEMENTAL": ELEMENTAL_COLOR}
-    TAB_NAMES = ["KINETIC", "ENERGY", "EXPLOSIVE", "ELEMENTAL", "EQUIPMENT", "SUPPLY"]
-    TAB_COLORS = [KINETIC_COLOR, ENERGY_COLOR, EXPLOSIVE_COLOR, ELEMENTAL_COLOR, CLR.BLUE, CLR.GREEN]
+    TAB_NAMES = ["KINETIC", "ENERGY", "EXPLOSIVE", "ELEMENTAL", "EQUIPMENT", "SUPPLY", "MERCENARIES"]
+    TAB_COLORS = [KINETIC_COLOR, ENERGY_COLOR, EXPLOSIVE_COLOR, ELEMENTAL_COLOR, CLR.BLUE, CLR.GREEN, CLR.RED]
     def enter(self, **kwargs):
         self.tab = 0; self.cursor = 0; self.scroll = 0; self.msg = ""; self.msg_timer = 0
         self._row_rects = {}; self._tab_rects = {}; self._action_rect = None; self._upg_rect = None; self._evo_rect = None; self._footer_rects = []
@@ -2647,6 +2975,7 @@ class ArmoryState(State):
                 key=lambda x: (WEAPONS[x]["tier"], WEAPONS[x]["cost"])))
         self.tab_items.append(list(SHOP_EQUIPMENT.keys()))
         self.tab_items.append(list(SHOP_SUPPLIES.keys()))
+        self.tab_items.append(list(SHOP_MERCS.keys()))
     def _current_items(self):
         return self.tab_items[self.tab] if self.tab < len(self.tab_items) else []
     def handle_events(self, event):
@@ -2730,13 +3059,13 @@ class ArmoryState(State):
                     if _gate and _gate not in self.app.save_data.get("researched_items", []):
                         self.msg = f"REQUIRES RESEARCH: {_gate}"; self.msg_timer = 120; return
                     cost = WEAPONS[w_id]["cost"]
-                    if self.app.save_data["credits"] >= cost:
-                        self.app.save_data["credits"] -= cost
-                        self.app.save_data["unlocked_weapons"].append(w_id)
+                    if self.app.save_data.get("credits", 0) >= cost:
+                        self.app.save_data["credits"] = self.app.save_data.get("credits", 0) - cost
+                        self.app.save_data.setdefault("unlocked_weapons", []).append(w_id)
                         self.msg = f"PURCHASED: {WEAPONS[w_id]['name']}!"; self.msg_timer = 90
                         self.app.save_game()
                     else:
-                        self.msg = f"NEED {cost} credits (have {self.app.save_data['credits']})"; self.msg_timer = 90
+                        self.msg = f"NEED {cost} credits (have {self.app.save_data.get('credits', 0)})"; self.msg_timer = 90
             elif self.tab == 4:
                 # === EQUIPMENT PURCHASE ===
                 k = _items[self.cursor]; sd = self.app.save_data
@@ -2765,6 +3094,20 @@ class ArmoryState(State):
                 sd["credits"] -= _item["cost"]
                 _purchased[k] = _cur_qty + 1; sd["purchased_supplies"] = _purchased
                 self.msg = f"PURCHASED: {_item['name']} ({_cur_qty+1}/{_item['max_qty']})"; self.msg_timer = 90
+                self.app.save_game()
+            elif self.tab == 6:
+                # === MERC PURCHASE ===
+                k = _items[self.cursor]; sd = self.app.save_data
+                _disc = sd.get("discovered_shop_items", [])
+                if k not in _disc: self.msg = "NOT DISCOVERED"; self.msg_timer = 60; return
+                _item = SHOP_MERCS[k]
+                _purchased = sd.get("purchased_supplies", {})
+                _cur_qty = _purchased.get(k, 0)
+                if _cur_qty >= _item["max_qty"]: self.msg = "ALREADY HIRED"; self.msg_timer = 60; return
+                if sd["credits"] < _item["cost"]: self.msg = f"NEED {_item['cost'] - sd['credits']} MORE CREDITS"; self.msg_timer = 60; return
+                sd["credits"] -= _item["cost"]
+                _purchased[k] = _cur_qty + 1; sd["purchased_supplies"] = _purchased
+                self.msg = f"HIRED: {_item['name']}!"; self.msg_timer = 90
                 self.app.save_game()
         elif event.key == pygame.K_u and self.tab <= 3:
             # === WEAPON UPGRADE (weapon tabs only) ===
@@ -3507,10 +3850,154 @@ class ArmoryState(State):
                     screen.blit(TF.BODY_SM.render(_hint, True, CLR.DIM), (_dp_r.x + TL.PAD, _sy))
             screen.set_clip(_prev_clip)
 
+        # ═══════════════════════════════════════════════
+        # MERCENARIES TAB (6)
+        # ═══════════════════════════════════════════════
+        elif self.tab == 6:
+            _keys = _items
+            _disc = _sd.get("discovered_shop_items", [])
+            _purchased = _sd.get("purchased_supplies", {})
+            _list_y = _cr.y + TL.GAP
+            _avail_h = _cr.h - TL.GAP * 2
+            _row_h = max(70, min(100, _avail_h // max(len(_keys), 1)))
+            self._row_rects.clear()
+            self._action_rect = None; self._upg_rect = None; self._evo_rect = None
+
+            _merc_type_colors = {"merc_strike": (255, 160, 40), "merc_heavy": (80, 140, 255),
+                                 "merc_bomber": (255, 80, 60), "merc_sniper": (60, 255, 80),
+                                 "merc_swarm": (255, 240, 80)}
+
+            _prev_clip = screen.get_clip()
+            screen.set_clip(pygame.Rect(_lx, _cr.y, _lw, _cr.h))
+            for _idx, _k in enumerate(_keys):
+                _item = SHOP_MERCS[_k]
+                _is_disc = _k in _disc
+                _cur_qty = _purchased.get(_k, 0)
+                _is_hired = _cur_qty >= _item["max_qty"]
+                _cost = _item["cost"]
+                _can_buy = _credits >= _cost and not _is_hired and _is_disc
+                _is_sel = _cursor == _idx
+                _y = _list_y + _idx * _row_h
+                _ir = pygame.Rect(_lx, _y, _lw - 8, _row_h - 4)
+                self._row_rects[_idx] = _ir
+
+                _merc_col = _merc_type_colors.get(_k, CLR.RED)
+                _rc = CLR.GOLD if _is_hired else (_merc_col if _is_disc else CLR.DIM)
+                _bg = CLR.mix(_rc, 0.08) if _is_sel else CLR.PANEL2
+                pygame.draw.rect(screen, _bg, _ir)
+                pygame.draw.line(screen, CLR.BORDER2, _ir.bottomleft, _ir.bottomright, 1)
+                _bar_alpha = 1.0 if _is_sel else 0.4
+                _bar_c = tuple(max(0, min(255, int(c * _bar_alpha))) for c in _rc[:3])
+                pygame.draw.rect(screen, _bar_c, pygame.Rect(_lx, _y, 7, _row_h - 4))
+                if _is_sel:
+                    pygame.draw.rect(screen, _rc, _ir, 2, border_radius=3)
+
+                if _is_disc:
+                    _nc = _rc if _is_sel else (CLR.TEXT if not _is_hired else CLR.GOLD)
+                    _name_raw = _item["name"]
+                    _nf = TF.BODY_MD if TF.BODY_MD.size(_name_raw)[0] <= _lw - 160 else TF.BODY_SM
+                    screen.blit(_nf.render(_name_raw, True, _nc), (_lx + 22, _y + 6))
+                    # Deploy key badge
+                    _deploy_key = MERC_KEY_LABELS.get(_item["value"], "")
+                    if _deploy_key:
+                        t_draw_badge(screen, f"[{_deploy_key}]", TF.BODY_MICRO, _merc_col, _merc_col,
+                                     _lx + 22 + _nf.size(_name_raw)[0] + 12, _y + 8)
+                    if _is_hired:
+                        _badge_txt = "HIRED"
+                        t_draw_badge(screen, _badge_txt, TF.BODY_MICRO, CLR.GOLD, CLR.GOLD,
+                                     _ir.right - TF.BODY_MICRO.size(_badge_txt)[0] - 36, _y + 6)
+                    else:
+                        _badge_txt = f"{_cost}cr"
+                        _badge_col = CLR.GOLD if _can_buy else CLR.RED
+                        t_draw_badge(screen, _badge_txt, TF.BODY_MICRO, _badge_col, _badge_col,
+                                     _ir.right - TF.BODY_MICRO.size(_badge_txt)[0] - 36, _y + 6)
+                    _desc = _item.get("desc", ""); _dw = _lw - 60
+                    _df = TF.BODY_XS if TF.BODY_XS.size(_desc)[0] <= _dw else TF.BODY_MICRO
+                    screen.blit(_df.render(_desc, True, CLR.DIM), (_lx + 22, _y + 30))
+                else:
+                    screen.blit(TF.BODY_MD.render("???", True, CLR.DIM), (_lx + 22, _y + 6))
+                    _cond_key = _item.get("discover", "")
+                    _hint = DISCOVERY_CONDITIONS.get(_cond_key, {}).get("hint", "Unknown condition")
+                    screen.blit(TF.BODY_MICRO.render(_hint, True, CLR.DIM2), (_lx + 22, _y + 30))
+            screen.set_clip(_prev_clip)
+
+            # Right detail panel
+            _dp_r = pygame.Rect(_rx + TL.PAD, _cr.y + TL.PAD, _rw - TL.PAD * 2, _cr.h - TL.PAD * 2)
+            _prev_clip = screen.get_clip()
+            screen.set_clip(pygame.Rect(_rx, _cr.y, _rw, _cr.h))
+            t_draw_panel(screen, _dp_r, accent_color=_tab_color, accent_side='top')
+
+            if _keys:
+                _k = _keys[min(_cursor, len(_keys) - 1)]
+                _item = SHOP_MERCS[_k]
+                _is_disc = _k in _disc
+                _cur_qty = _purchased.get(_k, 0)
+                _is_hired = _cur_qty >= _item["max_qty"]
+                _cost = _item["cost"]
+                _can_buy = _credits >= _cost and not _is_hired and _is_disc
+                _merc_col = _merc_type_colors.get(_k, CLR.RED)
+
+                _sy = _dp_r.y + 14
+                if _is_disc:
+                    _name_raw = _item["name"]
+                    _hf = TF.TITLE_SM if TF.TITLE_SM.size(_name_raw)[0] <= _dp_r.w - TL.PAD * 3 else TF.TITLE_XS
+                    _ns = _hf.render(_name_raw, True, _merc_col)
+                    screen.blit(_ns, (_dp_r.x + TL.PAD, _sy))
+                    _status_txt = "HIRED FOR THIS RUN" if _is_hired else "Available for hire"
+                    _status_col = CLR.GOLD if _is_hired else CLR.DIM
+                    _sts = TF.BODY_MICRO.render(_status_txt, True, _status_col)
+                    screen.blit(_sts, (_dp_r.right - TL.PAD - _sts.get_width(), _sy + 6))
+                    _sy += _ns.get_height() + 12
+
+                    _sy = t_draw_section(screen, "SQUAD INFO", TF.BODY_MICRO, _dp_r.x + TL.PAD, _sy, _dp_r.w - TL.PAD * 2)
+                    _merc_stats = MERC_STATS.get(_item["value"], {})
+                    _sy = t_stat_row(screen, _dp_r.x + TL.PAD, _sy, _dp_r.w - TL.PAD * 2,
+                                     "Ships", str(_merc_stats.get("count", "?")), value_color=CLR.TEXT)
+                    _sy = t_stat_row(screen, _dp_r.x + TL.PAD, _sy, _dp_r.w - TL.PAD * 2,
+                                     "HP Each", str(_merc_stats.get("hp", "?")), value_color=CLR.GREEN)
+                    _sy = t_stat_row(screen, _dp_r.x + TL.PAD, _sy, _dp_r.w - TL.PAD * 2,
+                                     "Damage", str(_merc_stats.get("dmg", "?")), value_color=CLR.RED)
+                    if _merc_stats.get("duration"):
+                        _dur_s = f"{_merc_stats['duration'] / 60:.0f}s"
+                        _sy = t_stat_row(screen, _dp_r.x + TL.PAD, _sy, _dp_r.w - TL.PAD * 2,
+                                         "Duration", _dur_s, value_color=CLR.CYAN)
+                    _sy = t_stat_row(screen, _dp_r.x + TL.PAD, _sy, _dp_r.w - TL.PAD * 2,
+                                     "Deploy Key", f"[{MERC_KEY_LABELS.get(_item['value'], '?')}]", value_color=_merc_col)
+                    _sy += 12
+
+                    _sy = t_draw_section(screen, "DESCRIPTION", TF.BODY_MICRO, _dp_r.x + TL.PAD, _sy, _dp_r.w - TL.PAD * 2)
+                    _desc = _item["desc"]
+                    _lines = _wrap(TF.BODY_SM, _desc, _dp_r.w - TL.PAD * 3)
+                    for _ltxt in _lines:
+                        screen.blit(TF.BODY_SM.render(_ltxt, True, CLR.TEXT), (_dp_r.x + TL.PAD, _sy))
+                        _sy += TF.BODY_SM.get_height() + 4
+                    _sy += 14
+
+                    _btn_r = pygame.Rect(_dp_r.x + TL.PAD, _sy, _dp_r.w - TL.PAD * 2, 48)
+                    self._action_rect = _btn_r
+                    if not _is_hired:
+                        _btn_col = CLR.GREEN if _can_buy else CLR.RED
+                        _bt = f"HIRE  {_cost}cr" if _can_buy else f"NEED {_cost - _credits} MORE"
+                    else:
+                        _btn_col = CLR.GOLD; _bt = "ALREADY HIRED"
+                    pygame.draw.rect(screen, CLR.mix(_btn_col, 0.1), _btn_r, border_radius=4)
+                    pygame.draw.rect(screen, CLR.mix(_btn_col, 0.35), _btn_r, 1, border_radius=4)
+                    _bs = TF.TITLE_XS.render(_bt, True, _btn_col)
+                    screen.blit(_bs, _bs.get_rect(center=_btn_r.center))
+                else:
+                    _ns = TF.TITLE_SM.render("???", True, CLR.DIM)
+                    screen.blit(_ns, (_dp_r.x + TL.PAD, _sy))
+                    _sy += _ns.get_height() + 12
+                    _sy = t_draw_section(screen, "LOCKED", TF.BODY_MICRO, _dp_r.x + TL.PAD, _sy, _dp_r.w - TL.PAD * 2)
+                    _cond_key = _item.get("discover", "")
+                    _hint = DISCOVERY_CONDITIONS.get(_cond_key, {}).get("hint", "Unknown condition")
+                    screen.blit(TF.BODY_SM.render(_hint, True, CLR.DIM), (_dp_r.x + TL.PAD, _sy))
+            screen.set_clip(_prev_clip)
+
         # ── Message popup (centered on screen) ──
         if self.msg_timer > 0:
             self.msg_timer -= 1
-            if "PURCHASED" in self.msg or "UPGRADED" in self.msg:
+            if "PURCHASED" in self.msg or "UPGRADED" in self.msg or "HIRED" in self.msg:
                 _mc = CLR.GREEN
             elif "EVOLVED" in self.msg:
                 _mc = CLR.GOLD
@@ -3554,20 +4041,34 @@ class WorkshopState(State):
         ]
     def _try_craft(self, name):
         recipe = WORKSHOP_RECIPES[name]
-        if name in self.app.save_data["crafted_items"]: return
-        inv = self.app.save_data["celestial_inventory"]
+        sd = self.app.save_data
+        if name in sd.get("crafted_items", []): return
+        inv = sd.setdefault("celestial_inventory", {})
         if not all(inv.get(mat,0) >= qty for mat,qty in recipe["mats"].items()):
             needs = [f"{qty - inv.get(mat,0)} {mat}" for mat, qty in recipe["mats"].items() if inv.get(mat,0) < qty]
             self.msg = f"NEED: {', '.join(needs)}" if needs else "INSUFFICIENT MATERIALS"
             self.msg_timer = 60; return
         for mat,qty in recipe["mats"].items(): inv[mat] = inv.get(mat,0) - qty
-        self.app.save_data["crafted_items"].append(name)
+        sd.setdefault("crafted_items", []).append(name)
         if recipe["type"] == "weapon" and "unlock_weapon" in recipe:
             w_id = recipe["unlock_weapon"]
-            if w_id not in self.app.save_data["unlocked_weapons"]: self.app.save_data["unlocked_weapons"].append(w_id)
+            if w_id not in sd.get("unlocked_weapons", []): sd.setdefault("unlocked_weapons", []).append(w_id)
         elif recipe["type"] == "blueprint":
-            if "Overclock" not in self.app.save_data["unlocked_synergies"]: self.app.save_data["unlocked_synergies"].append("Overclock")
-        self.msg = f"CRAFTED: {name}!"; self.msg_timer = 90
+            if "Overclock" not in sd.get("unlocked_synergies", []): sd.setdefault("unlocked_synergies", []).append("Overclock")
+        # Auto-equip devices if slots available
+        _craft_msg = f"CRAFTED: {name}!"
+        if recipe["type"].startswith("device_"):
+            _chassis_name = sd.get("current_chassis", "Standard")
+            _chassis_lvl = sd.get("chassis_levels", {}).get(_chassis_name, 1)
+            _slot_cfg = CHASSIS_SLOTS.get(_chassis_name, CHASSIS_SLOTS["Standard"]).get(_chassis_lvl, CHASSIS_SLOTS["Standard"][1])
+            _max_devices = _slot_cfg.get("devices", 0)
+            _equipped = sd.setdefault("equipped_devices", [])
+            if name not in _equipped and len(_equipped) < _max_devices:
+                _equipped.append(name)
+                _craft_msg = f"CRAFTED & EQUIPPED: {name}!"
+            elif _max_devices == 0:
+                _craft_msg = f"CRAFTED: {name}! (Upgrade chassis for device slots)"
+        self.msg = _craft_msg; self.msg_timer = 90
         self.app.save_game()
     def handle_events(self, event):
         recipes = self.tab_recipes[self.tab]
@@ -3870,10 +4371,16 @@ class WorkshopState(State):
             _btn_col = CLR.GOLD
             _btn_txt = "ALREADY CRAFTED"
         else:
-            _can_craft = all(_inv.get(_m, 0) >= _q for _m, _q in _recipe["mats"].items())
+            _prereq_res = _recipe.get("prereq_research")
+            _prereq_met = _prereq_res is None or _prereq_res in self.app.save_data.get("researched_items", [])
+            _has_mats = all(_inv.get(_m, 0) >= _q for _m, _q in _recipe["mats"].items())
+            _can_craft = _has_mats and _prereq_met
             if _can_craft:
                 _btn_col = CLR.GREEN
                 _btn_txt = "ENTER  CRAFT"
+            elif not _prereq_met:
+                _btn_col = CLR.RED
+                _btn_txt = "RESEARCH REQUIRED: " + str(_prereq_res)
             else:
                 _btn_col = CLR.RED
                 _needs = [f"{_q - _inv.get(_m, 0)} {_m}" for _m, _q in _recipe["mats"].items() if _inv.get(_m, 0) < _q]
@@ -3947,6 +4454,15 @@ class GarageState(State):
         self._copilot_rects = {}
         self._copilot_seat_rects = {}
         self._footer_rects = []
+        # Cached surfaces for stat bar segments + equipment panels (lazy-init in draw)
+        self._seg_empty_s = None
+        self._seg_fill_s = None
+        self._seg_hl_s = None
+        self._seg_clip_s = None
+        self._glow_surf = None
+        self._equip_panel_s = None
+        self._dd_hl_s = None
+        self._dd_eq_s = None
         self._validate_loadout()    # ensure mods/weapons/devices fit current chassis slots
     def _get_slot_config(self, chassis_name=None):
         if chassis_name is None: chassis_name = self.app.save_data["current_chassis"]
@@ -4187,14 +4703,14 @@ class GarageState(State):
                         sel = list(CHASSIS.keys())[self.cursor]
                         boss_req = BOSS_LOCKED_CHASSIS.get(sel)
                         if boss_req and boss_req not in self.app.save_data.get("bosses_defeated", []): return
-                        if sel in self.app.save_data["unlocked_chassis"]:
+                        if sel in self.app.save_data.get("unlocked_chassis", ["Standard"]):
                             self.app.save_data["current_chassis"] = sel; self._validate_loadout(sel)
-                        elif self.app.save_data["credits"] >= CHASSIS[sel]["cost"]:
-                            self.app.save_data["credits"] -= CHASSIS[sel]["cost"]; self.app.save_data["unlocked_chassis"].append(sel)
+                        elif self.app.save_data.get("credits", 0) >= CHASSIS[sel]["cost"]:
+                            self.app.save_data["credits"] = self.app.save_data.get("credits", 0) - CHASSIS[sel]["cost"]; self.app.save_data.setdefault("unlocked_chassis", ["Standard"]).append(sel)
                             self.app.save_data["current_chassis"] = sel; self._validate_loadout(sel)
                     elif event.key == pygame.K_u:
                         sel = list(CHASSIS.keys())[self.cursor]
-                        if sel not in self.app.save_data["unlocked_chassis"]:
+                        if sel not in self.app.save_data.get("unlocked_chassis", ["Standard"]):
                             self.msg = "NOT OWNED"; self.msg_timer = 60; return
                         sd = self.app.save_data
                         cur_lvl = sd.get("chassis_levels", {}).get(sel, 1)
@@ -4202,19 +4718,19 @@ class GarageState(State):
                             self.msg = "MAX LEVEL"; self.msg_timer = 60; return
                         cost = CHASSIS_UPGRADE_COSTS[cur_lvl + 1]
                         mat_name = CHASSIS_MATERIAL.get(sel, "Neutronium")
-                        if (sd["scraps"] >= cost["scraps"] and sd["data_cores"] >= cost["data_cores"] and
+                        if (sd.get("scraps", 0) >= cost["scraps"] and sd.get("data_cores", 0) >= cost["data_cores"] and
                             sd.get("celestial_inventory", {}).get(mat_name, 0) >= cost["mats"] and
                             sd.get("lost_elements", 0) >= cost["lost_elements"]):
-                            sd["scraps"] -= cost["scraps"]; sd["data_cores"] -= cost["data_cores"]
-                            sd["celestial_inventory"][mat_name] -= cost["mats"]
+                            sd["scraps"] = sd.get("scraps", 0) - cost["scraps"]; sd["data_cores"] = sd.get("data_cores", 0) - cost["data_cores"]
+                            sd.setdefault("celestial_inventory", {})[mat_name] = sd.get("celestial_inventory", {}).get(mat_name, 0) - cost["mats"]
                             sd["lost_elements"] = sd.get("lost_elements", 0) - cost["lost_elements"]
                             sd.setdefault("chassis_levels", {})[sel] = cur_lvl + 1
                             self.msg = f"UPGRADED TO Lv.{cur_lvl + 1}!"; self.msg_timer = 90
                         else:
                             needs = []
-                            ds = cost["scraps"] - sd["scraps"]
+                            ds = cost["scraps"] - sd.get("scraps", 0)
                             if ds > 0: needs.append(f"{ds} Scraps")
-                            dd = cost["data_cores"] - sd["data_cores"]
+                            dd = cost["data_cores"] - sd.get("data_cores", 0)
                             if dd > 0: needs.append(f"{dd} Data Cores")
                             mat_name = CHASSIS_MATERIAL.get(sel, "Neutronium")
                             dm = cost["mats"] - sd.get("celestial_inventory", {}).get(mat_name, 0)
@@ -4222,6 +4738,36 @@ class GarageState(State):
                             dl = cost["lost_elements"] - sd.get("lost_elements", 0)
                             if dl > 0: needs.append(f"{dl} Lost Elements")
                             self.msg = f"NEED: {', '.join(needs)}" if needs else "INSUFFICIENT RESOURCES"; self.msg_timer = 90
+                    elif event.key == pygame.K_f:
+                        # Forge super hull
+                        sel = list(CHASSIS.keys())[self.cursor]
+                        sd = self.app.save_data
+                        if sel not in SUPER_HULL_CHASSIS:
+                            return
+                        if sel in sd.get("super_hull_forged", []):
+                            self.msg = "ALREADY FORGED"; self.msg_timer = 60; return
+                        _sh_d = SUPER_HULLS.get(sel, {})
+                        _sh_r = SUPER_HULL_RESEARCH.get(sel, {})
+                        _chain = _sh_r.get("chain", [])
+                        _researched = sd.get("researched_items", [])
+                        _chain_ok = all(c in _researched for c in _chain)
+                        _mast = _sh_r.get("mastery", "")
+                        _mast_ok = _mast in _researched if _mast else True
+                        _ach_key = _sh_d.get("achievement_key", "")
+                        _ach_val = _sh_d.get("achievement_val", 0)
+                        _ach_cur = sd.get(_ach_key, sd.get("run_history", {}).get(_ach_key, 0))
+                        _ach_ok = _ach_cur >= _ach_val
+                        _forge_cost = _sh_d.get("forge_cost", {})
+                        _inv = sd.get("celestial_inventory", {})
+                        _mats_ok = all(_inv.get(m, 0) >= a for m, a in _forge_cost.items())
+                        if _chain_ok and _mast_ok and _ach_ok and _mats_ok:
+                            # Consume materials
+                            for m, a in _forge_cost.items():
+                                sd.setdefault("celestial_inventory", {})[m] = _inv.get(m, 0) - a
+                            sd.setdefault("super_hull_forged", []).append(sel)
+                            self.msg = f"{_sh_d.get('title', 'SUPER HULL')} FORGED!"; self.msg_timer = 120
+                        else:
+                            self.msg = "REQUIREMENTS NOT MET"; self.msg_timer = 90
                     elif event.key in [pygame.K_1,pygame.K_2,pygame.K_3,pygame.K_4,pygame.K_5,pygame.K_6,pygame.K_7,pygame.K_8,pygame.K_9,pygame.K_0]:
                         key_offset = event.key - pygame.K_1 if event.key != pygame.K_0 else 9
                         chassis_list = list(CHASSIS.keys())
@@ -4229,10 +4775,10 @@ class GarageState(State):
                             sel = chassis_list[key_offset]
                             boss_req = BOSS_LOCKED_CHASSIS.get(sel)
                             if boss_req and boss_req not in self.app.save_data.get("bosses_defeated", []): return
-                            if sel in self.app.save_data["unlocked_chassis"]:
+                            if sel in self.app.save_data.get("unlocked_chassis", ["Standard"]):
                                 self.app.save_data["current_chassis"] = sel; self._validate_loadout(sel)
-                            elif self.app.save_data["credits"] >= CHASSIS[sel]["cost"]:
-                                self.app.save_data["credits"] -= CHASSIS[sel]["cost"]; self.app.save_data["unlocked_chassis"].append(sel)
+                            elif self.app.save_data.get("credits", 0) >= CHASSIS[sel]["cost"]:
+                                self.app.save_data["credits"] = self.app.save_data.get("credits", 0) - CHASSIS[sel]["cost"]; self.app.save_data.setdefault("unlocked_chassis", ["Standard"]).append(sel)
                                 self.app.save_data["current_chassis"] = sel; self._validate_loadout(sel)
             elif self.tab == 1:  # MODS tab
                 unlocked = self.app.save_data.get("unlocked_synergies", [])
@@ -4598,20 +5144,42 @@ class GarageState(State):
                     dc = data["color"] if dl < lvl else (35, 38, 48)
                     pygame.draw.circle(screen, dc, (dot_x + dl * 9 + 3, dot_y), 3)
 
+            # Super hull tier badge (left of status badge)
+            _is_super = name in SUPER_HULL_CHASSIS
+            _super_unlocked = name in sd.get("super_hull_unlocked", [])
+            _super_forged = name in sd.get("super_hull_forged", [])
+
             # Status badge (right side, vertically centered)
             badge_by = mid_y - 8
+            _badge_right = lx + lw - 6
             if is_locked:
                 _bw = TF.BODY_MICRO.size("LOCKED")[0] + 16
-                t_draw_badge(screen, "LOCKED", TF.BODY_MICRO, CLR.RED, CLR.RED, lx + lw - 6 - _bw, badge_by)
+                t_draw_badge(screen, "LOCKED", TF.BODY_MICRO, CLR.RED, CLR.RED, _badge_right - _bw, badge_by)
+                _badge_right -= _bw + 4
             elif is_active:
                 _bw = TF.BODY_MICRO.size("ACTIVE")[0] + 16
-                t_draw_badge(screen, "ACTIVE", TF.BODY_MICRO, CLR.GREEN, CLR.GREEN, lx + lw - 6 - _bw, badge_by)
+                t_draw_badge(screen, "ACTIVE", TF.BODY_MICRO, CLR.GREEN, CLR.GREEN, _badge_right - _bw, badge_by)
+                _badge_right -= _bw + 4
             elif not is_owned:
                 cost_txt = f"{data['cost']}cr"
                 can_buy = sd["credits"] >= data["cost"]
                 bc = CLR.GOLD if can_buy else CLR.RED
                 _bw = TF.BODY_MICRO.size(cost_txt)[0] + 16
-                t_draw_badge(screen, cost_txt, TF.BODY_MICRO, bc, bc, lx + lw - 6 - _bw, badge_by)
+                t_draw_badge(screen, cost_txt, TF.BODY_MICRO, bc, bc, _badge_right - _bw, badge_by)
+                _badge_right -= _bw + 4
+            # Super hull badge (gold)
+            if _is_super:
+                if _super_forged:
+                    _sh_txt = "SUPER HULL"
+                    _sh_col = CLR_SUPER_HULL
+                elif _super_unlocked:
+                    _sh_txt = "FORGE READY"
+                    _sh_col = CLR_WARNING
+                else:
+                    _sh_txt = "SUPER"
+                    _sh_col = CLR_SUPER_LOCKED
+                _sh_bw = TF.BODY_MICRO.size(_sh_txt)[0] + 16
+                t_draw_badge(screen, _sh_txt, TF.BODY_MICRO, _sh_col, _sh_col, _badge_right - _sh_bw, badge_by)
 
         # --- CENTER COLUMN: preview ---
         t_draw_panel(screen, pygame.Rect(cx, top_y, cw, area_h), accent_color=CLR.BORDER2, accent_side='top')
@@ -4630,12 +5198,15 @@ class GarageState(State):
         # Animated engine glow (matching gameplay style)
         gc = sel_color
         glow_r = min(cw, area_h) // 6
-        glow_surf = pygame.Surface((glow_r * 2, glow_r * 2), pygame.SRCALPHA)
+        _glow_sz = glow_r * 2
+        if self._glow_surf is None or self._glow_surf.get_width() != _glow_sz:
+            self._glow_surf = pygame.Surface((_glow_sz, _glow_sz), pygame.SRCALPHA)
+        self._glow_surf.fill((0, 0, 0, 0))
         pulse = 0.6 + 0.4 * abs(math.sin(t * 2.0))
         for r in range(glow_r, 2, -3):
             a = int(80 * pulse * ((1.0 - r / glow_r) ** 1.5))
-            pygame.draw.circle(glow_surf, (gc[0], gc[1], gc[2], a), (glow_r, glow_r), r)
-        screen.blit(glow_surf, (preview_cx - glow_r, preview_cy - glow_r + 20))
+            pygame.draw.circle(self._glow_surf, (gc[0], gc[1], gc[2], a), (glow_r, glow_r), r)
+        screen.blit(self._glow_surf, (preview_cx - glow_r, preview_cy - glow_r + 20))
 
         # Ship sprite — HD level-aware, facing UP (compact)
         target_sz = min(cw - 40, area_h // 4)
@@ -4749,6 +5320,12 @@ class GarageState(State):
         seg_w = max(8, (seg_total_w - seg_gap * (n_segments - 1)) // n_segments)
         seg_h = 20
         seg_r = 2  # squared-off look
+        # Cache segment surfaces (reused every frame — avoid per-frame allocation)
+        if self._seg_empty_s is None or self._seg_empty_s.get_size() != (seg_w, seg_h):
+            self._seg_empty_s = pygame.Surface((seg_w, seg_h), pygame.SRCALPHA)
+            self._seg_fill_s = pygame.Surface((seg_w, seg_h), pygame.SRCALPHA)
+            self._seg_clip_s = pygame.Surface((seg_w, seg_h), pygame.SRCALPHA)
+            self._seg_hl_s = pygame.Surface((max(1, seg_w - 2), max(1, seg_h // 2 - 1)), pygame.SRCALPHA)
         for sname in ("HP", "SPEED", "DASH", "DPS"):
             sc = STAT_COLORS_MAP[sname]
             val, pct = sel_stats[sname]
@@ -4776,9 +5353,9 @@ class GarageState(State):
                 # Empty segment: dark rounded box
                 empty_c = (22, 28, 40)
                 border_c = (32, 40, 58)
-                seg_s = pygame.Surface((seg_w, seg_h), pygame.SRCALPHA)
-                pygame.draw.rect(seg_s, empty_c + (230,), (0, 0, seg_w, seg_h), 0, seg_r)
-                screen.blit(seg_s, (sx, ry))
+                self._seg_empty_s.fill((0, 0, 0, 0))
+                pygame.draw.rect(self._seg_empty_s, empty_c + (230,), (0, 0, seg_w, seg_h), 0, seg_r)
+                screen.blit(self._seg_empty_s, (sx, ry))
                 pygame.draw.rect(screen, border_c, (sx, ry, seg_w, seg_h), 1, seg_r)
 
                 if is_filled:
@@ -4787,24 +5364,23 @@ class GarageState(State):
                     fill_c = (max(0, min(255, int(sc[0] * grad))),
                               max(0, min(255, int(sc[1] * grad))),
                               max(0, min(255, int(sc[2] * grad))))
-                    fill_s = pygame.Surface((seg_w, seg_h), pygame.SRCALPHA)
-                    pygame.draw.rect(fill_s, fill_c + (240,), (0, 0, seg_w, seg_h), 0, seg_r)
-                    screen.blit(fill_s, (sx, ry))
+                    self._seg_fill_s.fill((0, 0, 0, 0))
+                    pygame.draw.rect(self._seg_fill_s, fill_c + (240,), (0, 0, seg_w, seg_h), 0, seg_r)
+                    screen.blit(self._seg_fill_s, (sx, ry))
                     # Bright border on filled
                     pygame.draw.rect(screen, fill_c, (sx, ry, seg_w, seg_h), 1, seg_r)
                     # Subtle inner highlight (top half lighter)
-                    hl_s = pygame.Surface((seg_w - 2, seg_h // 2 - 1), pygame.SRCALPHA)
-                    hl_s.fill((255, 255, 255, 18 + int(12 * math.sin(t * 2.5 + si * 0.4))))
-                    screen.blit(hl_s, (sx + 1, ry + 1))
+                    self._seg_hl_s.fill((255, 255, 255, 18 + int(12 * math.sin(t * 2.5 + si * 0.4))))
+                    screen.blit(self._seg_hl_s, (sx + 1, ry + 1))
                 elif seg_fill > 0:
                     # Partial fill (edge segment)
                     fw = max(2, int(seg_w * seg_fill))
                     edge_c = (max(0, min(255, int(sc[0] * 0.7))),
                               max(0, min(255, int(sc[1] * 0.7))),
                               max(0, min(255, int(sc[2] * 0.7))))
-                    clip_s = pygame.Surface((fw, seg_h), pygame.SRCALPHA)
-                    pygame.draw.rect(clip_s, edge_c + (200,), (0, 0, seg_w, seg_h), 0, seg_r)
-                    screen.blit(clip_s, (sx, ry))
+                    self._seg_clip_s.fill((0, 0, 0, 0))
+                    pygame.draw.rect(self._seg_clip_s, edge_c + (200,), (0, 0, seg_w, seg_h), 0, seg_r)
+                    screen.blit(self._seg_clip_s, (sx, ry), area=pygame.Rect(0, 0, fw, seg_h))
 
 
             # Value / delta text (right side)
@@ -4839,10 +5415,13 @@ class GarageState(State):
             if is_disabled: bg = (14, 16, 22)
             bc = (0, 210, 255) if is_foc else (ec if is_open else CLR.BORDER2)
             if is_disabled: bc = (35, 40, 50)
-            # Slot row
-            panel_s = pygame.Surface((rw - 32, slot_h_eq), pygame.SRCALPHA)
-            pygame.draw.rect(panel_s, bg + (220 if not is_disabled else 140,), (0, 0, rw - 32, slot_h_eq), 0, 2)
-            screen.blit(panel_s, (rx + 16, ey))
+            # Slot row (cached surface)
+            _ep_size = (rw - 32, slot_h_eq)
+            if self._equip_panel_s is None or self._equip_panel_s.get_size() != _ep_size:
+                self._equip_panel_s = pygame.Surface(_ep_size, pygame.SRCALPHA)
+            self._equip_panel_s.fill((0, 0, 0, 0))
+            pygame.draw.rect(self._equip_panel_s, bg + (220 if not is_disabled else 140,), (0, 0, _ep_size[0], _ep_size[1]), 0, 2)
+            screen.blit(self._equip_panel_s, (rx + 16, ey))
             bw_s = 2 if is_foc else 1
             pygame.draw.rect(screen, bc, (rx + 16, ey, rw - 32, slot_h_eq), bw_s, 2)
             # Left color bar
@@ -4905,14 +5484,18 @@ class GarageState(State):
                     is_eq = item["equipped"]
                     # Row background
                     if is_cur:
-                        hl = pygame.Surface((item_w, rh), pygame.SRCALPHA)
-                        hl.fill((eslot["color"][0] // 4, eslot["color"][1] // 4, eslot["color"][2] // 4, 180))
-                        screen.blit(hl, (rx + 21, iy))
+                        _dd_sz = (item_w, rh)
+                        if self._dd_hl_s is None or self._dd_hl_s.get_size() != _dd_sz:
+                            self._dd_hl_s = pygame.Surface(_dd_sz, pygame.SRCALPHA)
+                        self._dd_hl_s.fill((eslot["color"][0] // 4, eslot["color"][1] // 4, eslot["color"][2] // 4, 180))
+                        screen.blit(self._dd_hl_s, (rx + 21, iy))
                         pygame.draw.rect(screen, (0, 210, 255), (rx + 21, iy, item_w, rh), 1, 3)
                     elif is_eq:
-                        eq_s = pygame.Surface((item_w, rh), pygame.SRCALPHA)
-                        eq_s.fill((40, 180, 100, 25))
-                        screen.blit(eq_s, (rx + 21, iy))
+                        _dd_sz = (item_w, rh)
+                        if self._dd_eq_s is None or self._dd_eq_s.get_size() != _dd_sz:
+                            self._dd_eq_s = pygame.Surface(_dd_sz, pygame.SRCALPHA)
+                        self._dd_eq_s.fill((40, 180, 100, 25))
+                        screen.blit(self._dd_eq_s, (rx + 21, iy))
                     # Equipped left bar
                     if is_eq:
                         pygame.draw.rect(screen, CLR.GREEN, (rx + 21, iy, 3, rh), 0, 1)
@@ -5021,6 +5604,105 @@ class GarageState(State):
                             screen.blit(TF.BODY_XS.render(ltxt, True, lcol), (rx + 26, cy))
                             cy += line_h
 
+        # --- Super Hull research chain (above action button) ---
+        _is_super_hull = sel_name in SUPER_HULL_CHASSIS
+        _sh_forged = sel_name in sd.get("super_hull_forged", [])
+        if _is_super_hull and sel_name in unlocked:
+            _sh_data = SUPER_HULLS.get(sel_name, {})
+            _sh_research = SUPER_HULL_RESEARCH.get(sel_name, {})
+            _sh_chain = _sh_research.get("chain", [])
+            _researched = sd.get("researched_items", [])
+            _sh_y = ry + 8
+            # Title
+            _sh_title = _sh_data.get("title", "SUPER HULL")
+            _sh_title_col = _sh_data.get("color", CLR_SUPER_HULL)
+            _sh_ts = TF.BODY_SM.render(_sh_title, True, _sh_title_col)
+            screen.blit(_sh_ts, (rx + 16, _sh_y))
+            _sh_y += _sh_ts.get_height() + 4
+            # Superpower name
+            _sp_name = _sh_data.get("superpower", "")
+            if _sp_name:
+                _sp_s = TF.BODY_MICRO.render(f"[Q] {_sp_name}", True, CLR_SUPERPOWER_READY if _sh_forged else CLR.DIM)
+                screen.blit(_sp_s, (rx + 16, _sh_y))
+                _sh_y += _sp_s.get_height() + 2
+            # Superpower description
+            _sp_desc = _sh_data.get("sp_desc", "")
+            if _sp_desc:
+                _desc_lines = ui.wrap_text(TF.BODY_MICRO, _sp_desc, rw - 40)
+                for _dl in _desc_lines[:3]:
+                    screen.blit(TF.BODY_MICRO.render(_dl, True, CLR.DIM), (rx + 16, _sh_y))
+                    _sh_y += TF.BODY_MICRO.get_height() + 1
+            _sh_y += 6
+            # Research chain progress
+            t_draw_section(screen, "RESEARCH CHAIN", TF.BODY_MICRO, rx + 16, _sh_y, rw - 32)
+            _sh_y += 18
+            for _ci, _citem in enumerate(_sh_chain):
+                _done = _citem in _researched
+                _icon = "[X]" if _done else "[ ]"
+                _c_col = CLR.GREEN if _done else CLR.DIM
+                # Look up which Lab tab this item is in for guidance
+                _c_data = RESEARCH_LAB.get(_citem, {})
+                _c_tag = _c_data.get("tag", "")
+                _c_tier = _c_data.get("tier", 0)
+                _c_label = f"{_icon} {_ci + 1}. {_citem}"
+                _c_s = TF.BODY_MICRO.render(_c_label, True, _c_col)
+                screen.blit(_c_s, (rx + 20, _sh_y))
+                # Show tab hint on same line (right-aligned) if not done
+                if not _done and _c_tag:
+                    _hint_txt = f"Lab: {_c_tag} T{_c_tier}"
+                    _hint_s = TF.BODY_MICRO.render(_hint_txt, True, CLR.mix(CLR.CYAN, 0.6))
+                    _hint_x = rx + rw - 16 - _hint_s.get_width()
+                    # Only show if it fits without overlapping the item name
+                    if _hint_x > rx + 24 + _c_s.get_width() + 6:
+                        screen.blit(_hint_s, (_hint_x, _sh_y))
+                _sh_y += _c_s.get_height() + 2
+            # Mastery requirement
+            _mastery = _sh_research.get("mastery", "")
+            if _mastery:
+                _m_done = _mastery in _researched
+                _m_icon = "[X]" if _m_done else "[ ]"
+                _m_col = CLR.GREEN if _m_done else CLR.DIM
+                _m_s = TF.BODY_MICRO.render(f"{_m_icon} {_mastery}", True, _m_col)
+                screen.blit(_m_s, (rx + 20, _sh_y))
+                # Show mastery tab hint
+                if not _m_done:
+                    _m_data = RESEARCH_LAB.get(_mastery, {})
+                    _m_tag = _m_data.get("tag", "")
+                    if _m_tag:
+                        _mh_txt = f"Lab: {_m_tag} T5"
+                        _mh_s = TF.BODY_MICRO.render(_mh_txt, True, CLR.mix(CLR.CYAN, 0.6))
+                        _mh_x = rx + rw - 16 - _mh_s.get_width()
+                        if _mh_x > rx + 24 + _m_s.get_width() + 6:
+                            screen.blit(_mh_s, (_mh_x, _sh_y))
+                _sh_y += _m_s.get_height() + 2
+            # Achievement requirement
+            _ach = _sh_data.get("achievement", "")
+            if _ach:
+                _ach_key = _sh_data.get("achievement_key", "")
+                _ach_val = _sh_data.get("achievement_val", 0)
+                _ach_cur = sd.get(_ach_key, sd.get("run_history", {}).get(_ach_key, 0))
+                _ach_done = _ach_cur >= _ach_val
+                _ach_icon = "[X]" if _ach_done else "[ ]"
+                _ach_col = CLR.GREEN if _ach_done else CLR.DIM
+                _ach_s = TF.BODY_MICRO.render(f"{_ach_icon} {_ach} ({_ach_cur}/{_ach_val})", True, _ach_col)
+                screen.blit(_ach_s, (rx + 20, _sh_y))
+                _sh_y += _ach_s.get_height() + 2
+            # Forge cost
+            if not _sh_forged:
+                _sh_y += 4
+                t_draw_section(screen, "FORGE COST", TF.BODY_MICRO, rx + 16, _sh_y, rw - 32)
+                _sh_y += 18
+                _forge_cost = _sh_data.get("forge_cost", {})
+                _inv = sd.get("celestial_inventory", {})
+                for _mat, _amt in _forge_cost.items():
+                    _have = _inv.get(_mat, 0)
+                    _ok = _have >= _amt
+                    _fc_col = CLR.GREEN if _ok else CLR.RED
+                    _fc_s = TF.BODY_MICRO.render(f"{_mat}: {_have}/{_amt}", True, _fc_col)
+                    screen.blit(_fc_s, (rx + 20, _sh_y))
+                    _sh_y += _fc_s.get_height() + 2
+            ry = _sh_y + 4
+
         # --- Upgrade / buy panel ---
         sel_owned = sel_name in unlocked
         boss_req = BOSS_LOCKED_CHASSIS.get(sel_name)
@@ -5035,6 +5717,25 @@ class GarageState(State):
             pygame.draw.rect(screen, CLR.mix(CLR.RED, 0.08), _ab_r, border_radius=4)
             pygame.draw.rect(screen, CLR.RED, _ab_r, 1, border_radius=4)
             _ab_s = TF.BODY_MD.render(f"DEFEAT {boss_label} TO UNLOCK", True, CLR.DIM)
+            screen.blit(_ab_s, _ab_s.get_rect(center=_ab_r.center))
+        elif _is_super_hull and sel_owned and not _sh_forged:
+            # Super hull forge button
+            _sh_chain_done = all(c in sd.get("researched_items", []) for c in _sh_chain)
+            _sh_mastery_done = _mastery in sd.get("researched_items", []) if _mastery else True
+            _sh_ach_done = sd.get(_sh_data.get("achievement_key", ""), sd.get("run_history", {}).get(_sh_data.get("achievement_key", ""), 0)) >= _sh_data.get("achievement_val", 0)
+            _sh_mats_ok = all(sd.get("celestial_inventory", {}).get(m, 0) >= a for m, a in _sh_data.get("forge_cost", {}).items())
+            _can_forge = _sh_chain_done and _sh_mastery_done and _sh_ach_done and _sh_mats_ok
+            _ab_r = pygame.Rect(rx + 16, btn_y, rw - 32, TF.BODY_MD.get_height() + 18)
+            if _can_forge:
+                _ab_col = CLR_SUPER_HULL
+                btn_text = f"[F] FORGE {_sh_data.get('title', 'SUPER HULL')}"
+            else:
+                _ab_col = CLR_SUPER_LOCKED
+                btn_text = "REQUIREMENTS NOT MET"
+            pygame.draw.rect(screen, CLR.mix(_ab_col, 0.08), _ab_r, border_radius=4)
+            pygame.draw.rect(screen, _ab_col, _ab_r, 1, border_radius=4)
+            _ab_tc = CLR.TEXT if _can_forge else CLR.DIM
+            _ab_s = TF.BODY_MD.render(btn_text, True, _ab_tc)
             screen.blit(_ab_s, _ab_s.get_rect(center=_ab_r.center))
         elif not sel_owned:
             cost = sel_data["cost"]
@@ -5474,9 +6175,12 @@ class GarageState(State):
             "Vex": {"ability": "Lightning Strike", "detail": "Auto-targets the highest HP enemy with chain lightning. Great for focusing elite/boss targets.", "role": "DPS"},
             "Mira": {"ability": "Healing Aura", "detail": "+100% scrap drops from all kills. Passive healing over time. Best for long runs.", "role": "SUPPORT"},
             "Jax": {"ability": "Deflector Shield", "detail": "Periodically deploys a frontal shield that deletes incoming projectiles.", "role": "DEFENSE"},
-            "Kael": {"ability": "Boss Hunter", "detail": "Marks bosses for +50% damage. Reveals boss HP phase thresholds. Essential for boss rush.", "role": "HUNTER"}
+            "Kael": {"ability": "Boss Hunter", "detail": "Marks bosses for +50% damage. Reveals boss HP phase thresholds. Essential for boss rush.", "role": "HUNTER"},
+            "Nova": {"ability": "Solar Flare", "detail": "Every 5 seconds, erupts in a plasma nova dealing 3 damage to all enemies within 150px.", "role": "DPS"},
+            "Zara": {"ability": "Time Fracture", "detail": "When you take damage, all enemies within 200px are slowed by 60% for 3 seconds.", "role": "SUPPORT"},
+            "Rex": {"ability": "Lucky Magnet", "detail": "Doubles your pickup collection radius. Every pickup has a 25% chance to give double value.", "role": "UTILITY"},
         }
-        role_cols = {"DPS": CLR.RED, "SUPPORT": CLR.GREEN, "DEFENSE": CLR.CYAN, "HUNTER": EXPLOSIVE_COLOR, "NONE": CLR.DIM}
+        role_cols = {"DPS": CLR.RED, "SUPPORT": CLR.GREEN, "DEFENSE": CLR.CYAN, "HUNTER": EXPLOSIVE_COLOR, "UTILITY": (50, 220, 180), "NONE": CLR.DIM}
         c_list = ["None"] + [c for c in COPILOTS if c != "None"]
         area_h = cr.bottom - top_y - 8
         # Seat selector tabs if multi-seat chassis
@@ -5508,9 +6212,9 @@ class GarageState(State):
         self._copilot_rects = {}
         n = len(c_list)
         avail_h = cr.bottom - list_y - 10
-        row_h = max(60, min(90, avail_h // max(n, 1)))
-        # Right-reserved area: badge(90) + sprite(56) — keep text clear of these
-        _right_reserved = 110
+        row_h = max(48, min(80, avail_h // max(n, 1)))
+        # Right-reserved area: badge(90) + sprite(48) — keep text clear of these
+        _right_reserved = 100
         _text_start = 42
         _text_max_w = lw - _text_start - _right_reserved
         # Pick smallest font for ability text across all copilots
@@ -5561,25 +6265,29 @@ class GarageState(State):
             pygame.draw.rect(screen, num_col, (lx + 10, y + 4, 24, row_h - 12), 0, 3)
             ns = TF.BODY_MD.render(num_str, True, (0,0,0) if is_sel else CLR.DIM)
             screen.blit(ns, (lx + 16, y + (row_h - 4) // 2 - ns.get_height() // 2))
-            # Role badge
+            # Name + role badge on first line
+            _name_txt = name if name != "None" else "SOLO MODE"
+            _name_font = TF.BODY_SM if TF.BODY_SM.size(_name_txt)[0] <= _text_max_w - 80 else TF.BODY_XS
+            screen.blit(_name_font.render(_name_txt, True, name_col), (lx + _text_start, y + 3))
+            # Role badge next to name
             if name != "None":
-                t_draw_badge(screen, role, TF.BODY_XS, rc, rc, lx + 42, y + 4)
-                name_x = lx + 42 + TF.BODY_XS.size(role)[0] + 22
-            else:
-                name_x = lx + 42
-            # Name
-            screen.blit(TF.BODY_MD.render(name if name != "None" else "SOLO MODE", True, name_col), (name_x, y + 2))
-            # Description (wrapped — respect right-reserved area for badges/sprites)
+                _name_end_x = lx + _text_start + _name_font.size(_name_txt)[0] + 8
+                t_draw_badge(screen, role, TF.BODY_MICRO, rc, rc, _name_end_x, y + 4)
+            # Description (wrapped — use BODY_MICRO for compact rows)
             dc_col = CLR.TEXT if is_sel else CLR.DIM
-            desc_lines = ui.wrap_text(TF.BODY_XS, data["desc"], _text_max_w)
-            for di, dtxt in enumerate(desc_lines[:2]):
-                screen.blit(TF.BODY_XS.render(dtxt, True, dc_col), (lx + _text_start, y + 24 + di * 16))
-            # Ability name / lock requirement — use _text_max_w to avoid badge overlap
+            _desc_font = TF.BODY_MICRO if row_h < 70 else TF.BODY_XS
+            _desc_lh = _desc_font.get_height() + 1
+            desc_lines = ui.wrap_text(_desc_font, data["desc"], _text_max_w)
+            _max_desc_lines = 2 if row_h >= 60 else 1
+            for di, dtxt in enumerate(desc_lines[:_max_desc_lines]):
+                screen.blit(_desc_font.render(dtxt, True, dc_col), (lx + _text_start, y + 20 + di * _desc_lh))
+            # Ability name / lock requirement at bottom of row
+            _bottom_y = y + row_h - 18
             if name != "None":
                 if _cp_locked:
                     _lock_txt = f"Defeat {_cp_gate} to unlock"
                     _lock_col = CLR.RED if is_sel else CLR.mix(CLR.RED, 0.6)
-                    screen.blit(TF.BODY_XS.render(_lock_txt, True, _lock_col), (lx + _text_start, y + row_h - 22))
+                    screen.blit(TF.BODY_MICRO.render(_lock_txt, True, _lock_col), (lx + _text_start, _bottom_y))
                 else:
                     ab_name = ability_details.get(name, {}).get("ability", "")
                     ab_col = data["color"] if is_sel else (int(data["color"][0]*0.5), int(data["color"][1]*0.5), int(data["color"][2]*0.5))
@@ -5587,16 +6295,17 @@ class GarageState(State):
                     _ca_s = _ca_ab_font.render(_ca_txt, True, ab_col)
                     if _ca_s.get_width() > _text_max_w:
                         _ca_s = TF.BODY_MICRO.render(_ca_txt, True, ab_col)
-                    screen.blit(_ca_s, (lx + _text_start, y + row_h - 22))
-            # Status badge (right side)
-            t_draw_badge(screen, badge_txt, TF.BODY_XS, badge_col, badge_col, lx + lw - 90, y + 4)
+                    screen.blit(_ca_s, (lx + _text_start, _bottom_y))
+            # Status badge (right side, above sprite)
+            _badge_w = TF.BODY_MICRO.size(badge_txt)[0] + 24
+            t_draw_badge(screen, badge_txt, TF.BODY_MICRO, badge_col, badge_col, lx + lw - _badge_w - 6, y + 3)
             # Sprite preview
             if name != "None":
                 sprite = get_sprite("copilot", name)
                 if sprite:
-                    sz = min(row_h - 16, 48)
+                    sz = min(row_h - 12, 36)
                     preview = pygame.transform.scale(sprite, (sz, sz))
-                    screen.blit(preview, (lx + lw - 56, y + row_h // 2 - sz // 2))
+                    screen.blit(preview, (lx + lw - 48, y + (row_h - 4) // 2 - sz // 2))
         # --- RIGHT: Detail panel ---
         dp_h = cr.bottom - list_y - 8
         _prev_clip = screen.get_clip()
@@ -5956,7 +6665,7 @@ class LibraryState(State):
 
             # Description (word-wrapped to fit row)
             _cd_max_w = cw - 380
-            _cd_lines = ui.wrap_text(_cd_list_font, _data.get("desc", ""), _cd_max_w)
+            _cd_lines = self.app.ui.wrap_text(_cd_list_font, _data.get("desc", ""), _cd_max_w)
             _cd_dy = _y + 54
             for _cdi, _cdl in enumerate(_cd_lines[:2]):
                 screen.blit(_cd_list_font.render(_cdl, True, CLR.DIM), (cx + 12, _cd_dy))
@@ -5973,7 +6682,7 @@ class LibraryState(State):
 
     # ---- Copilots Tab ----
     def _draw_copilots_tab(self, screen, cx, area_top, cw, area_h):
-        _c_list = ["None", "Vex", "Mira", "Jax", "Kael"]
+        _c_list = ["None", "Vex", "Mira", "Jax", "Kael", "Nova", "Zara", "Rex"]
         _y = area_top
 
         # Pick smallest font for descriptions across all copilots
@@ -5985,7 +6694,7 @@ class LibraryState(State):
                 if TF.BODY_XS.size(_desc)[0] > cw - 30: _cp_list_font = TF.BODY_MICRO; break
         for _name in _c_list:
             _data = COPILOTS[_name]
-            _owned = _name in self.app.save_data["unlocked_copilots"]
+            _owned = _name in self.app.save_data.get("unlocked_copilots", ["None"])
             _col = _data["color"] if _owned else CLR.BORDER2
             _row_h = 70
 
@@ -6003,8 +6712,16 @@ class LibraryState(State):
             # Name
             screen.blit(TF.BODY_MD.render(_name, True, _col), (cx + 12, _y + 8))
 
-            # Description
-            screen.blit(_cp_list_font.render(_data["desc"], True, CLR.TEXT if _owned else CLR.DIM), (cx + 12, _y + 36))
+            # Description (word-wrapped to avoid overflow)
+            _desc_max_w = cw - 12 - 100  # account for right-side badge
+            _desc_lines = self.app.ui.wrap_text(_cp_list_font, _data["desc"], _desc_max_w)
+            _desc_y = _y + 36
+            _desc_lh = _cp_list_font.get_height() + 1
+            for _dl in _desc_lines:
+                if _desc_y + _desc_lh > _y + _row_h - 2:
+                    break
+                screen.blit(_cp_list_font.render(_dl, True, CLR.TEXT if _owned else CLR.DIM), (cx + 12, _desc_y))
+                _desc_y += _desc_lh
 
             _y += _row_h + 6
 
@@ -6087,6 +6804,209 @@ class LibraryState(State):
             True, CLR.GREEN), (cx, _y))
 
 
+class CodexState(State):
+    """Combat Codex: teaches weapon matchups, combos, boss strategies, chassis synergies."""
+    TAB_DEFS = [
+        ("MATCHUPS", CLR.GOLD),
+        ("COMBOS", CLR.CYAN),
+        ("BOSSES", CLR.RED),
+    ]
+
+    def enter(self, **kwargs):
+        self.tab = 0
+        self.scroll = 0
+        self._codex_tab_rects = {}
+        self._footer_rects = []
+        self._f_title = get_font(FONT_SMALL)
+        self._f_body = get_font(FONT_TINY)
+        self._f_head = get_font(FONT_BODY)
+
+    def handle_events(self, event):
+        if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+            mx, my = self.app.mouse_pos()
+            for ti, r in self._codex_tab_rects.items():
+                if r.collidepoint(mx, my): self.tab = ti; self.scroll = 0; return
+            for _fk, _fa, _fr in self._footer_rects:
+                if _fr.collidepoint(mx, my):
+                    if _fk == "ESC": self.app.change_state("MENU")
+                    elif _fk == "LEFT/RIGHT":
+                        self.tab = (self.tab + 1) % len(self.TAB_DEFS); self.scroll = 0
+                    return
+            return
+        if event.type == pygame.MOUSEBUTTONDOWN and event.button in (4, 5):
+            d = -1 if event.button == 4 else 1
+            self.scroll = max(0, self.scroll + d); return
+        if event.type == pygame.KEYDOWN:
+            if event.key == pygame.K_ESCAPE: self.app.change_state("MENU")
+            elif event.key in (pygame.K_RIGHT, pygame.K_TAB):
+                self.tab = (self.tab + 1) % len(self.TAB_DEFS); self.scroll = 0
+            elif event.key == pygame.K_LEFT:
+                self.tab = (self.tab - 1) % len(self.TAB_DEFS); self.scroll = 0
+            elif event.key in [pygame.K_UP, pygame.K_w]: self.scroll = max(0, self.scroll - 1)
+            elif event.key in [pygame.K_DOWN, pygame.K_s]: self.scroll += 1
+
+    def draw(self, screen):
+        _sd = self.app.save_data
+        t_res_bar(screen, _sd)
+        _tab_data = [(n, c) for n, c in self.TAB_DEFS]
+        t_header(screen, "COMBAT CODEX", CLR.GOLD, _tab_data, self.tab)
+        _cr = TL.content_rect()
+        self._codex_tab_rects = t_tab_rects("COMBAT CODEX", _tab_data)
+        if self.tab == 0: self._draw_matchups(screen, _cr.x, _cr.y, _cr.w, _cr.h)
+        elif self.tab == 1: self._draw_combos(screen, _cr.x, _cr.y, _cr.w, _cr.h)
+        elif self.tab == 2: self._draw_bosses(screen, _cr.x, _cr.y, _cr.w, _cr.h)
+        self._footer_rects = t_footer(screen, [("LEFT/RIGHT", "Tab"), ("UP/DOWN", "Scroll"), ("ESC", "Back")])
+
+    def _draw_matchups(self, screen, cx, cy, cw, ch):
+        """Damage type vs armor type resistance matrix."""
+        _types = ["KINETIC", "ENERGY", "EXPLOSIVE", "ELEMENTAL"]
+        _type_colors = {"KINETIC": KINETIC_COLOR, "ENERGY": ENERGY_COLOR,
+                        "EXPLOSIVE": EXPLOSIVE_COLOR, "ELEMENTAL": ELEMENTAL_COLOR}
+        _armors = ["UNARMORED", "SHIELDED", "ARMORED", "SWARM"]
+        _armor_colors = {"UNARMORED": (200, 200, 200), "SHIELDED": SHIELD_COLOR,
+                         "ARMORED": EXPLOSIVE_COLOR, "SWARM": ELEMENTAL_COLOR}
+        _col_w = int(cw / 5)
+        _row_h = 48
+        _x0 = cx + TL.PAD
+        _y0 = cy + TL.PAD
+        # Title
+        _title_s = self._f_head.render("DAMAGE TYPE vs ARMOR TYPE", True, CLR.GOLD)
+        screen.blit(_title_s, (_x0, _y0))
+        _y0 += 32
+        # Column headers
+        for i, dt in enumerate(_types):
+            _hx = _x0 + _col_w * (i + 1)
+            _hs = self._f_title.render(dt, True, _type_colors[dt])
+            screen.blit(_hs, (_hx + _col_w // 2 - _hs.get_width() // 2, _y0))
+        _y0 += 28
+        pygame.draw.line(screen, CLR.DIM2, (_x0, _y0), (_x0 + _col_w * 5 - TL.PAD, _y0), 1)
+        _y0 += 4
+        # Rows
+        for armor in _armors:
+            # Row label
+            _al = self._f_title.render(armor, True, _armor_colors[armor])
+            screen.blit(_al, (_x0 + 4, _y0 + _row_h // 2 - _al.get_height() // 2))
+            # Cells
+            for i, dt in enumerate(_types):
+                mult = ENEMY_RESISTANCES.get(armor, {}).get(dt, 1.0)
+                _hx = _x0 + _col_w * (i + 1)
+                if mult <= 0.25:
+                    _txt = "IMMUNE" if mult == 0 else f"{mult:.1f}x"
+                    _col = (120, 120, 120)
+                elif mult < 0.76:
+                    _txt = f"{mult:.1f}x"
+                    _col = (180, 120, 80)
+                elif mult <= 1.25:
+                    _txt = f"{mult:.1f}x"
+                    _col = CLR.TEXT
+                elif mult <= 1.75:
+                    _txt = f"{mult:.1f}x"
+                    _col = (200, 200, 100)
+                else:
+                    _txt = f"WEAK {mult:.0f}x"
+                    _col = (255, 255, 100)
+                _cs = self._f_body.render(_txt, True, _col)
+                screen.blit(_cs, (_hx + _col_w // 2 - _cs.get_width() // 2, _y0 + _row_h // 2 - _cs.get_height() // 2))
+            _y0 += _row_h
+            pygame.draw.line(screen, CLR.DIM2, (_x0, _y0), (_x0 + _col_w * 5 - TL.PAD, _y0), 1)
+        # Legend
+        _y0 += 16
+        _legend = [("IMMUNE = 0 damage", (120, 120, 120)), ("WEAK = 2x damage", (255, 255, 100)),
+                   ("Values < 1.0 = Resistant", (180, 120, 80))]
+        for _lt, _lc in _legend:
+            _ls = self._f_body.render(_lt, True, _lc)
+            screen.blit(_ls, (_x0 + 4, _y0))
+            _y0 += 20
+        # Tip
+        _y0 += 12
+        _tip = "TIP: Equip weapons that match the enemy weakness. Use the COMBOS tab for recommended loadouts."
+        _ts = self._f_body.render(_tip, True, CLR.GREEN)
+        screen.blit(_ts, (_x0 + 4, _y0))
+
+    def _draw_combos(self, screen, cx, cy, cw, ch):
+        """Recommended weapon combinations."""
+        _combos = CODEX_COMBOS
+        _row_h = 72
+        _vis = max(1, ch // _row_h)
+        self.scroll = min(self.scroll, max(0, len(_combos) - _vis))
+        _show = _combos[self.scroll:self.scroll + _vis]
+        _y = cy + TL.PAD
+        for i, combo in enumerate(_show):
+            _bg_col = CLR_ROW_BG if (i + self.scroll) % 2 == 0 else CLR_ROW_HOVER
+            _r = pygame.Rect(cx + TL.PAD, _y, cw - TL.PAD * 2, _row_h - 4)
+            t_draw_panel(screen, _r, bg=_bg_col, border=combo["color"], radius=3)
+            # Combo name
+            _ns = self._f_title.render(combo["name"], True, combo["color"])
+            screen.blit(_ns, (_r.x + 8, _r.y + 4))
+            # Weapons list
+            _ws = self._f_body.render("  +  ".join(combo["weapons"]), True, CLR.TEXT)
+            screen.blit(_ws, (_r.x + 8, _r.y + 24))
+            # Description
+            _ds = self._f_body.render(combo["desc"], True, CLR.DIM)
+            _max_w = _r.w - 16
+            if _ds.get_width() > _max_w:
+                # Word-wrap: find fitting substring
+                _words = combo["desc"].split()
+                _line1 = ""
+                for _w in _words:
+                    _test = _line1 + " " + _w if _line1 else _w
+                    _ts = self._f_body.render(_test, True, CLR.DIM)
+                    if _ts.get_width() > _max_w: break
+                    _line1 = _test
+                _ds = self._f_body.render(_line1, True, CLR.DIM)
+            screen.blit(_ds, (_r.x + 8, _r.y + 44))
+            _y += _row_h
+        # Scroll indicator
+        if len(_combos) > _vis:
+            _ind = self._f_body.render(f"Scroll: {self.scroll + 1}-{min(self.scroll + _vis, len(_combos))} / {len(_combos)}", True, CLR.DIM)
+            screen.blit(_ind, (cx + cw - _ind.get_width() - TL.PAD, cy + ch - 20))
+
+    def _draw_bosses(self, screen, cx, cy, cw, ch):
+        """Boss strategies with armor, weakness, and recommended chassis."""
+        _bosses = CODEX_BOSS_STRATEGIES
+        _row_h = 68
+        _vis = max(1, ch // _row_h)
+        self.scroll = min(self.scroll, max(0, len(_bosses) - _vis))
+        _show = _bosses[self.scroll:self.scroll + _vis]
+        _armor_colors = {"SHIELDED": SHIELD_COLOR, "ARMORED": EXPLOSIVE_COLOR,
+                         "UNARMORED": (200, 200, 200), "SWARM": ELEMENTAL_COLOR,
+                         "CYCLING": (255, 50, 255)}
+        _y = cy + TL.PAD
+        for i, boss in enumerate(_show):
+            _bg_col = CLR_ROW_BG if (i + self.scroll) % 2 == 0 else CLR_ROW_HOVER
+            _acol = _armor_colors.get(boss["armor"], CLR.TEXT)
+            _r = pygame.Rect(cx + TL.PAD, _y, cw - TL.PAD * 2, _row_h - 4)
+            t_draw_panel(screen, _r, bg=_bg_col, border=_acol, radius=3)
+            # Boss name + wave
+            _ns = self._f_title.render(f"{boss['name']}  (Wave {boss['wave']})", True, CLR.TEXT)
+            screen.blit(_ns, (_r.x + 8, _r.y + 4))
+            # Armor badge + weakness badge
+            _ab_x = _r.x + 8
+            _ab_y = _r.y + 24
+            _ab_s = self._f_body.render(f"ARMOR: {boss['armor']}", True, _acol)
+            screen.blit(_ab_s, (_ab_x, _ab_y))
+            _wb_s = self._f_body.render(f"  WEAKNESS: {boss['weakness']}", True, (255, 255, 100))
+            screen.blit(_wb_s, (_ab_x + _ab_s.get_width(), _ab_y))
+            # Tip + chassis
+            _tip_text = boss["tip"]
+            _ts = self._f_body.render(_tip_text, True, CLR.DIM)
+            _max_w = _r.w - 16
+            if _ts.get_width() > _max_w:
+                _words = _tip_text.split()
+                _line1 = ""
+                for _w in _words:
+                    _test = _line1 + " " + _w if _line1 else _w
+                    if self._f_body.render(_test, True, CLR.DIM).get_width() > _max_w: break
+                    _line1 = _test
+                _ts = self._f_body.render(_line1, True, CLR.DIM)
+            screen.blit(_ts, (_r.x + 8, _r.y + 44))
+            _y += _row_h
+        # Scroll indicator
+        if len(_bosses) > _vis:
+            _ind = self._f_body.render(f"Scroll: {self.scroll + 1}-{min(self.scroll + _vis, len(_bosses))} / {len(_bosses)}", True, CLR.DIM)
+            screen.blit(_ind, (cx + cw - _ind.get_width() - TL.PAD, cy + ch - 20))
+
+
 class CampaignState(State):
     def enter(self, **kwargs):
         self.campaign_cursor = 0
@@ -6097,6 +7017,7 @@ class CampaignState(State):
         self.briefing_camp = None
         self.briefing_idx = 0
         self._camp_tab_rects = {}; self._mission_rects = {}; self._footer_rects = []
+        self._overlay_surf = None
 
     def update(self):
         if self.briefing_timer > 0:
@@ -6220,8 +7141,8 @@ class CampaignState(State):
         _cy += TL.GAP
 
         # Mission list
-        _DIFF_NAMES = {0.5: "RECON", 1.0: "STRIKE", 1.5: "OVERKILL"}
-        _DIFF_COLORS = {0.5: (50, 255, 50), 1.0: (50, 255, 255), 1.5: (255, 50, 50)}
+        _DIFF_NAMES = {0.5: "RECON", 1.0: "STRIKE", 1.5: "OVERKILL", 2.0: "EXTINCTION"}
+        _DIFF_COLORS = {0.5: (50, 255, 50), 1.0: (50, 255, 255), 1.5: (255, 50, 50), 2.0: (255, 60, 255)}
         _missions = _camp["missions"]
         _n_missions = len(_missions)
         _avail_h = _cr.bottom - _cy - TL.PAD
@@ -6287,9 +7208,10 @@ class CampaignState(State):
 
         # ---- Briefing Overlay ----
         if self.briefing_timer > 0 and self.briefing_mission:
-            _overlay = pygame.Surface((TL.W, TL.H), pygame.SRCALPHA)
-            _overlay.fill((0, 0, 0, 180))
-            screen.blit(_overlay, (0, 0))
+            if self._overlay_surf is None:
+                self._overlay_surf = pygame.Surface((TL.W, TL.H), pygame.SRCALPHA)
+                self._overlay_surf.fill((0, 0, 0, 180))
+            screen.blit(self._overlay_surf, (0, 0))
 
             _m = self.briefing_mission
             _b_camp = CAMPAIGNS.get(self.briefing_camp, {})
@@ -6376,13 +7298,25 @@ class GameOverState(State):
     def enter(self, **kwargs):
         self._nav_rects = {}
         self._retry_rect = pygame.Rect(0, 0, 0, 0)
+        self._ascension_rect = pygame.Rect(0, 0, 0, 0)
         self._hover = None
+        # Ascension eligibility
+        _play = self.app.states.get("PLAYING")
+        self._asc_wave = getattr(_play, 'current_wave', 0) if _play else 0
+        self._asc_level = self.app.save_data.get("ascension_level", 0)
+        self._asc_eligible = (self._asc_wave >= ASCENSION_MIN_WAVE and self._asc_level < ASCENSION_MAX_LEVEL)
+        # Apply gambit bonus once on enter, not per-frame in draw
+        self._gambit_banked = self.app.save_data.pop("_gambit_banked_this_run", 1.0)
+        self._gambit_bonus = 0
+        if self._gambit_banked > 1.0:
+            self._gambit_bonus = int(self.app.save_data["credits"] * (self._gambit_banked - 1.0))
+            self.app.save_data["credits"] += self._gambit_bonus
 
     def _get_contextual_tip(self, play_state):
         sd = self.app.save_data
         cs = getattr(play_state, "cumulative_stats", {})
         ws = getattr(play_state, 'objective_stats', {})
-        wave = play_state.current_wave
+        wave = getattr(play_state, 'current_wave', 0)
         dmg_taken = cs.get("damage_taken", 0) + ws.get("damage_taken", 0)
         kills = cs.get("kills", 0) + ws.get("kills", 0)
         hits = cs.get("shots_hit", 0) + ws.get("shots_hit", 0)
@@ -6533,16 +7467,32 @@ class GameOverState(State):
             tips.append(fallback[wave % len(fallback)])
         return tips[0]
 
-    def enter(self, **kwargs):
-        self._nav_rects = {}; self._retry_rect = pygame.Rect(0, 0, 0, 0)
+    def _perform_ascension(self):
+        """Prestige: increment ascension level, reset consumable progress, keep unlocks."""
+        sd = self.app.save_data
+        sd["ascension_level"] = sd.get("ascension_level", 0) + 1
+        # Reset: credits, checkpoint, supplies, active run modifiers
+        sd["credits"] = 0
+        sd["checkpoint_wave"] = 1
+        sd["purchased_supplies"] = []
+        sd["active_run_modifiers"] = []
+        # Keep: unlocked weapons, weapon levels, chassis, copilots, research,
+        #       crafted items, celestial materials, equipment, bosses defeated,
+        #       run history, perm upgrades, scraps, data_cores, reputation
+        self.app.save()
+        self.app.change_state("MENU")
+
     def handle_events(self, event):
         if event.type == pygame.MOUSEMOTION:
             mx, my = self.app.mouse_pos()
             self._hover = None
             if self._retry_rect and self._retry_rect.collidepoint(mx, my):
                 self._hover = "RETRY"
-            for key, r in self._nav_rects.items():
-                if r.collidepoint(mx, my): self._hover = key; break
+            elif self._asc_eligible and self._ascension_rect.collidepoint(mx, my):
+                self._hover = "ASCEND"
+            else:
+                for key, r in self._nav_rects.items():
+                    if r.collidepoint(mx, my): self._hover = key; break
             return
         if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
             mx, my = self.app.mouse_pos()
@@ -6550,6 +7500,8 @@ class GameOverState(State):
                 diff = self.app.save_data.get("difficulty", 1.0)
                 cp = self.app.save_data.get("checkpoint_wave", 1)
                 self.app.change_state("PLAYING", diff=diff, start_wave=cp); return
+            if self._asc_eligible and self._ascension_rect.collidepoint(mx, my):
+                self._perform_ascension(); return
             for key, r in self._nav_rects.items():
                 if r.collidepoint(mx, my):
                     self.app.change_state(key); return
@@ -6560,14 +7512,17 @@ class GameOverState(State):
             if event.key == pygame.K_ESCAPE: self.app.change_state("MENU")
             elif event.key == pygame.K_g: self.app.change_state("GARAGE")
             elif event.key == pygame.K_r: self.app.change_state("RESEARCH_TREE")
+            elif event.key == pygame.K_a and self._asc_eligible:
+                self._perform_ascension()
             elif event.key == pygame.K_SPACE:
                 self.app.change_state("PLAYING", diff=diff, start_wave=cp)
 
     def draw(self, screen):
-        # Dark overlay
-        _overlay = pygame.Surface((TL.W, TL.H), pygame.SRCALPHA)
-        _overlay.fill((0, 0, 0, 180))
-        screen.blit(_overlay, (0, 0))
+        # Dark overlay (cached to avoid per-frame Surface allocation)
+        if not hasattr(self, '_overlay_surf'):
+            self._overlay_surf = pygame.Surface((TL.W, TL.H), pygame.SRCALPHA)
+        self._overlay_surf.fill((0, 0, 0, 180))
+        screen.blit(self._overlay_surf, (0, 0))
         # Centered panel
         _pw = int(TL.W * 0.48); _ph = int(TL.H * 0.70)
         _px = (TL.W - _pw) // 2; _py = (TL.H - _ph) // 2
@@ -6588,13 +7543,16 @@ class GameOverState(State):
         # --- Left column: Mission Report ---
         _ry_l = _py + TL.PAD + 48
         _ry_l = t_draw_section(screen, "MISSION REPORT", TF.BODY_XS, _lx, _ry_l, _col_w)
+        # Game Theory: Show gambit multiplier (bonus already applied in enter())
         _core_stats = [
-            ("Waves Survived", str(_play_state.current_wave), CLR.TEXT),
-            ("Final Score", str(_play_state.score), CLR.CYAN),
+            ("Waves Survived", str(getattr(_play_state, 'current_wave', 0)), CLR.TEXT),
+            ("Final Score", str(getattr(_play_state, 'score', 0)), CLR.CYAN),
             ("Scrap Secured", str(self.app.save_data['scraps']), SCRAP_COLOR),
             ("Data Cores", str(self.app.save_data['data_cores']), DATA_CORE_COLOR),
             ("Credits", str(self.app.save_data['credits']), AMMO_COLOR),
         ]
+        if self._gambit_banked > 1.0:
+            _core_stats.append(("Gambit Bonus", f"{self._gambit_banked:.1f}x (+{self._gambit_bonus}CR)", CLR.GOLD))
         _cp = self.app.save_data.get("checkpoint_wave", 1)
         if _cp > 1:
             _core_stats.append(("Checkpoint", f"Wave {_cp}", CLR.GOLD))
@@ -6606,6 +7564,9 @@ class GameOverState(State):
         _kills = _total("kills")
         _hits = _total("shots_hit"); _fired = _total("shots_fired")
         _accuracy = int(_hits / max(_fired, 1) * 100)
+        _rep = self.app.save_data.get("reputation", 0)
+        _rep_label = "GUARDIAN" if _rep >= 10 else ("OUTLAW" if _rep <= -10 else ("Hero" if _rep > 0 else ("Pirate" if _rep < 0 else "Neutral")))
+        _rep_col = CLR.GREEN if _rep > 0 else (CLR.RED if _rep < 0 else CLR.TEXT)
         _combat_stats = [
             ("Enemies Killed", str(_kills), (255, 100, 100)),
             ("Shots Fired", str(_fired), CLR.TEXT),
@@ -6613,13 +7574,14 @@ class GameOverState(State):
             ("Max Combo", f"x{max(_cs.get('max_combo', 0), _ws.get('max_combo', 0))}", CLR.GOLD),
             ("Crits Landed", str(_total("crits")), (255, 255, 100)),
             ("Damage Taken", str(_total("damage_taken")), CLR.RED),
+            ("Reputation", f"{_rep_label} ({_rep:+d})", _rep_col),
         ]
         for _label, _val, _col in _combat_stats:
             _ry_r = t_stat_row(screen, _rx, _ry_r, _col_w, _label, _val, value_color=_col)
         # --- Performance Rating ---
         _rating_y = max(_ry_l, _ry_r) + 8
         pygame.draw.line(screen, CLR.BORDER2, (_lx, _rating_y), (_px + _pw - TL.PAD, _rating_y))
-        _wave = _play_state.current_wave; _score = _play_state.score
+        _wave = getattr(_play_state, 'current_wave', 0); _score = getattr(_play_state, 'score', 0)
         if _wave >= 25: _rank = "S"; _rank_col = CLR.GOLD
         elif _wave >= 15: _rank = "A"; _rank_col = CLR.GREEN
         elif _wave >= 10: _rank = "B"; _rank_col = CLR.BLUE
@@ -6661,6 +7623,7 @@ class GameOverState(State):
         # --- New Discovery notifications ---
         _new_disc = getattr(_play_state, "_new_discoveries", [])
         _disc_y = _ship_y + 18
+        _content_bottom = _py + _ph - 64  # leave room for nav buttons
         if _new_disc:
             _disc_pulse = abs(math.sin(pygame.time.get_ticks() * 0.004)) * 0.3 + 0.7
             _disc_label_col = (int(255 * _disc_pulse), int(200 * _disc_pulse), int(50 * _disc_pulse))
@@ -6669,17 +7632,70 @@ class GameOverState(State):
             _disc_names = ", ".join(_new_disc[:3])
             if len(_new_disc) > 3:
                 _disc_names += f" +{len(_new_disc) - 3} more"
-            _disc_name_font = TF.BODY_XS if TF.BODY_XS.size(_disc_names)[0] <= _pw - TL.PAD * 2 else TF.BODY_MICRO
-            screen.blit(_disc_name_font.render(_disc_names, True, CLR.GOLD), (_lx, _disc_y))
-            _disc_y += 16
+            # Font fallback chain for discovery names
+            _disc_max_w = _pw - TL.PAD * 2
+            if TF.BODY_XS.size(_disc_names)[0] <= _disc_max_w:
+                _disc_name_font = TF.BODY_XS
+            elif TF.BODY_MICRO.size(_disc_names)[0] <= _disc_max_w:
+                _disc_name_font = TF.BODY_MICRO
+            else:
+                # Word-wrap at smallest font if still too wide
+                _disc_wrap = self.app.ui.wrap_text(TF.BODY_MICRO, _disc_names, _disc_max_w)
+                for _dw_line in _disc_wrap:
+                    if _disc_y + 16 > _content_bottom:
+                        break
+                    screen.blit(TF.BODY_MICRO.render(_dw_line, True, CLR.GOLD), (_lx, _disc_y))
+                    _disc_y += 16
+                _disc_name_font = None  # already rendered via wrap
+            if _disc_name_font:
+                screen.blit(_disc_name_font.render(_disc_names, True, CLR.GOLD), (_lx, _disc_y))
+                _disc_y += 16
             screen.blit(TF.BODY_MICRO.render("Check the SHOP for new items!", True, CLR.DIM), (_lx, _disc_y))
             _disc_y += 14
         # --- Contextual tip ---
         _tip = self._get_contextual_tip(_play_state)
         _tip_y = _disc_y + 4 if _new_disc else _ship_y + 20
-        _tip_lines = self.app.ui.wrap_text(TF.BODY_XS, f"TIP: {_tip}", _pw - TL.PAD * 2)
-        for _tli, _tl_txt in enumerate(_tip_lines[:2]):
-            screen.blit(TF.BODY_XS.render(_tl_txt, True, CLR.ORANGE), (_lx, _tip_y + _tli * 17))
+        _tip_max_w = _pw - TL.PAD * 2
+        _tip_txt = f"TIP: {_tip}"
+        _tip_font = TF.BODY_XS
+        _tip_lines = self.app.ui.wrap_text(_tip_font, _tip_txt, _tip_max_w)
+        # If too many lines, shrink font
+        if _tip_y + len(_tip_lines) * 17 > _content_bottom:
+            _tip_font = TF.BODY_MICRO
+            _tip_lines = self.app.ui.wrap_text(_tip_font, _tip_txt, _tip_max_w)
+        _tip_line_h = _tip_font.get_height() + 1
+        for _tli, _tl_txt in enumerate(_tip_lines):
+            if _tip_y + _tli * _tip_line_h > _content_bottom:
+                break
+            screen.blit(_tip_font.render(_tl_txt, True, CLR.ORANGE), (_lx, _tip_y + _tli * _tip_line_h))
+        # --- Ascension button (above nav bar when eligible) ---
+        _asc_btn_h = 0
+        if self._asc_eligible:
+            _asc_pulse = abs(math.sin(pygame.time.get_ticks() * 0.003)) * 0.3 + 0.7
+            _asc_col = (int(CLR_ASCENSION[0] * _asc_pulse), int(CLR_ASCENSION[1] * _asc_pulse), int(CLR_ASCENSION[2] * _asc_pulse))
+            _asc_next = self._asc_level + 1
+            _asc_bonus = int(min(_asc_next * ASCENSION_DMG_BONUS, ASCENSION_DMG_CAP) * 100)
+            _asc_txt = f"[A] ASCEND  Lv.{self._asc_level} -> Lv.{_asc_next}  (+{_asc_bonus}% DMG)"
+            _asc_font = TF.BODY_XS
+            _asc_s = _asc_font.render(_asc_txt, True, _asc_col)
+            _asc_sub = TF.BODY_MICRO.render("Resets credits and checkpoint. Keeps unlocks and upgrades.", True, CLR.DIM)
+            _asc_bw = max(_asc_s.get_width(), _asc_sub.get_width()) + 20
+            _asc_bh = _asc_s.get_height() + _asc_sub.get_height() + 10
+            _asc_bx = _px + (_pw - _asc_bw) // 2
+            _asc_by = _py + _ph - 56 - _asc_bh - 12
+            # Background
+            pygame.draw.rect(screen, (40, 35, 10), (_asc_bx, _asc_by, _asc_bw, _asc_bh), 0, 4)
+            pygame.draw.rect(screen, _asc_col, (_asc_bx, _asc_by, _asc_bw, _asc_bh), 1, 4)
+            # Hover glow
+            _is_asc_hov = getattr(self, '_hover', None) == "ASCEND"
+            if _is_asc_hov:
+                pygame.draw.rect(screen, (60, 50, 15), (_asc_bx + 1, _asc_by + 1, _asc_bw - 2, _asc_bh - 2), 0, 4)
+            screen.blit(_asc_s, (_asc_bx + (_asc_bw - _asc_s.get_width()) // 2, _asc_by + 4))
+            screen.blit(_asc_sub, (_asc_bx + (_asc_bw - _asc_sub.get_width()) // 2, _asc_by + 4 + _asc_s.get_height() + 2))
+            self._ascension_rect = pygame.Rect(_asc_bx, _asc_by, _asc_bw, _asc_bh)
+            _asc_btn_h = _asc_bh + 12
+        else:
+            self._ascension_rect = pygame.Rect(0, 0, 0, 0)
         # --- Quick-nav buttons ---
         _nav_y = _py + _ph - 56
         pygame.draw.line(screen, CLR.BORDER2, (_lx, _nav_y - 8), (_px + _pw - TL.PAD, _nav_y - 8), 1)
@@ -6710,6 +7726,9 @@ class GameOverState(State):
 # =====================================================================
 
 class VictoryState(State):
+    def enter(self, **kwargs):
+        self._overlay_surf = None
+
     def handle_events(self, event):
         if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
             self.app.change_state("MENU"); return
@@ -6717,10 +7736,11 @@ class VictoryState(State):
             if event.key == pygame.K_ESCAPE: self.app.change_state("MENU")
 
     def draw(self, screen):
-        # Dark overlay
-        _overlay = pygame.Surface((TL.W, TL.H), pygame.SRCALPHA)
-        _overlay.fill((0, 0, 0, 180))
-        screen.blit(_overlay, (0, 0))
+        # Dark overlay (cached)
+        if self._overlay_surf is None:
+            self._overlay_surf = pygame.Surface((TL.W, TL.H), pygame.SRCALPHA)
+            self._overlay_surf.fill((0, 0, 0, 180))
+        screen.blit(self._overlay_surf, (0, 0))
         # Centered panel
         _pw = int(TL.W * 0.50); _ph = int(TL.H * 0.74)
         _px = (TL.W - _pw) // 2; _py = (TL.H - _ph) // 2
@@ -6749,12 +7769,12 @@ class VictoryState(State):
         _ry_l = _py + TL.PAD + 76
         _ry_l = t_draw_section(screen, "MISSION STATS", TF.BODY_XS, _lx, _ry_l, _col_w)
         _core_stats = [
-            ("Waves Cleared", str(_play_state.current_wave), CLR.GREEN),
-            ("Final Score", str(_play_state.score), CLR.BLUE),
-            ("Credits Earned", str(self.app.save_data['credits']), AMMO_COLOR),
+            ("Waves Cleared", str(getattr(_play_state, 'current_wave', 0)), CLR.GREEN),
+            ("Final Score", str(getattr(_play_state, 'score', 0)), CLR.BLUE),
+            ("Credits Earned", str(self.app.save_data.get('credits', 0)), AMMO_COLOR),
             ("Bosses Beaten", str(len(self.app.save_data.get('bosses_defeated', []))), CLR.GOLD),
-            ("Scrap Total", str(self.app.save_data['scraps']), SCRAP_COLOR),
-            ("Data Cores", str(self.app.save_data['data_cores']), DATA_CORE_COLOR),
+            ("Scrap Total", str(self.app.save_data.get('scraps', 0)), SCRAP_COLOR),
+            ("Data Cores", str(self.app.save_data.get('data_cores', 0)), DATA_CORE_COLOR),
         ]
         for _label, _val, _col in _core_stats:
             _ry_l = t_stat_row(screen, _lx, _ry_l, _col_w, _label, _val, value_color=_col)

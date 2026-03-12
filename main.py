@@ -5,10 +5,19 @@ Created on Sat Feb 28 18:59:57 2026
 @author: joze_
 """
 
-import pygame
 import sys
-import json
 import os
+import shutil
+
+# Clear stale bytecode cache on every startup to prevent outdated .pyc files
+# from masking code changes (recurring issue on Windows/OneDrive)
+_pycache_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), '__pycache__')
+if os.path.isdir(_pycache_dir):
+    shutil.rmtree(_pycache_dir, ignore_errors=True)
+sys.dont_write_bytecode = True
+
+import pygame
+import json
 import random
 import asyncio
 
@@ -22,9 +31,11 @@ from ui_theme import FONT as THEME_FONT, CLR, Layout, draw_corner_brackets, draw
 THEME_FONT.init()
 from ui_renderer import UIRenderer
 from sprites import init_sprites, SPRITE_LOAD_STEPS
-from game_states import MainMenuState, DifficultyState, ShopState, GarageState, LabState, ArmoryState, WorkshopState, LibraryState, CampaignState, RoadmapState, PlayingState, GameOverState, VictoryState, QuitConfirmState, ControlsState, GuideState
+from game_states import MainMenuState, DifficultyState, ShopState, GarageState, LabState, ArmoryState, WorkshopState, LibraryState, CodexState, CampaignState, RoadmapState, PlayingState, GameOverState, VictoryState, QuitConfirmState, ControlsState, GuideState
 from research_tree_state import ResearchTreeState
 from test_arena import TestArenaState
+from enemies import _init_entity_fonts
+_init_entity_fonts()
 
 IS_WEB = sys.platform == "emscripten"
 
@@ -93,6 +104,7 @@ class GameApp:
             "WORKSHOP": WorkshopState(self),
             "RESEARCH_TREE": ResearchTreeState(self),
             "LIBRARY": LibraryState(self),
+            "CODEX": CodexState(self),
             "CAMPAIGN": CampaignState(self),
             "ROADMAP": RoadmapState(self),
             "PLAYING": PlayingState(self),
@@ -165,6 +177,24 @@ class GameApp:
             "total_scraps": 0, "survive_low_hp": 0, "pirate_kills": 0,
         })
         self.save_data["run_stats"].setdefault("pirate_kills", 0)
+        # Game Theory systems
+        self.save_data.setdefault("merc_reputation", 0)
+        self.save_data.setdefault("reputation", 0)
+        self.save_data.setdefault("black_market_purchases", 0)
+        self.save_data.setdefault("wager_titles", [])
+        self.save_data.setdefault("gambit_lifetime_banked", 0.0)
+        self.save_data.setdefault("ascension_level", 0)
+        self.save_data.setdefault("lore_seen", [])
+        self.save_data.setdefault("unlocked_titles", [])
+        self.save_data.setdefault("active_title", "")
+        # Super Hull system
+        self.save_data.setdefault("super_hull_unlocked", [])
+        self.save_data.setdefault("super_hull_forged", [])
+        self.save_data.setdefault("ram_kills", 0)
+        self.save_data.setdefault("burn_kills", 0)
+        # Per-chassis best wave tracking for super hull achievements
+        for _sh_name in ["Titan", "Wraith", "Drone Commander", "Harbinger", "Juggernaut"]:
+            self.save_data.setdefault(f"chassis_best_wave_{_sh_name}", 0)
         # Retroactive discovery check for existing saves
         _disc = self.save_data["discovered_shop_items"]
         _rstats = self.save_data["run_stats"]
@@ -222,8 +252,14 @@ class GameApp:
             "discovered_shop_items": [], "purchased_supplies": {},
             "equipment_levels": {}, "alien_tech_levels": {}, "seen_alien_tech": [],
             "run_stats": {"total_pickups": 0, "elite_kills": 0, "ammo_empty_count": 0,
-                          "total_scraps": 0, "survive_low_hp": 0},
+                          "total_scraps": 0, "survive_low_hp": 0, "pirate_kills": 0},
             "active_run_modifiers": [],
+            "merc_reputation": 0,
+            "reputation": 0,
+            "black_market_purchases": 0,
+            "wager_titles": [],
+            "gambit_lifetime_banked": 0.0,
+            "ascension_level": 0,
         }
         if IS_WEB:
             try:

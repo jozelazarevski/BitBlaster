@@ -132,6 +132,7 @@ class ResearchTreeState:
         self.cat_cursor = 0      # category within group
         self.node_cursor = 0     # node within category
         self.scroll = 0          # tree horizontal scroll
+        self._max_scroll = 0     # upper bound for scroll (computed in draw)
         self.zone = 0            # 0=groups, 1=categories, 2=tree
         self.msg = ""
         self.msg_timer = 0
@@ -582,7 +583,7 @@ class ResearchTreeState:
         if event.type == pygame.MOUSEBUTTONDOWN and event.button == 4:  # scroll up
             if self.zone == 2: self.scroll = max(0, self.scroll - 60); return
         if event.type == pygame.MOUSEBUTTONDOWN and event.button == 5:  # scroll down
-            if self.zone == 2: self.scroll += 60; return
+            if self.zone == 2: self.scroll = min(self._max_scroll, self.scroll + 60); return
         if event.type != pygame.KEYDOWN:
             return
         cats = self._get_categories()
@@ -632,7 +633,7 @@ class ResearchTreeState:
                 self.node_cursor = min(n_nodes - 1, self.node_cursor + 1)
             elif event.key in (pygame.K_LEFT, pygame.K_RIGHT):
                 d = -120 if event.key == pygame.K_LEFT else 120
-                self.scroll = max(0, self.scroll + d)
+                self.scroll = max(0, min(self._max_scroll, self.scroll + d))
             elif event.key == pygame.K_RETURN:
                 self._do_action()
             elif event.key == pygame.K_PAGEUP:
@@ -657,7 +658,7 @@ class ResearchTreeState:
 
         # === LEFT SIDEBAR (proportional) ===
         sidebar_w = max(240, int(_cr.w * 0.19))
-        sidebar_x = _cr.x
+        sidebar_x = _cr.x + TL.MARGIN
         top_y = _cr.y
         sidebar_h = _cr.h
 
@@ -673,9 +674,12 @@ class ResearchTreeState:
             is_foc = (self.zone == 0 and i == self.group)
             _bg = CLR.mix(gc, 0.16) if is_sel else CLR.PANEL2
             _bc = CLR.CYAN if is_foc else (gc if is_sel else CLR.BORDER2)
-            _panel_s = pygame.Surface((gw - 2, 20), pygame.SRCALPHA)
-            pygame.draw.rect(_panel_s, _bg + (220,), (0, 0, gw - 2, 20), 0, 3)
-            screen.blit(_panel_s, (gx, gy))
+            _gtw = gw - 2
+            if not hasattr(self, '_grp_tab_surf') or self._grp_tab_surf.get_width() != _gtw:
+                self._grp_tab_surf = pygame.Surface((_gtw, 20), pygame.SRCALPHA)
+            self._grp_tab_surf.fill((0, 0, 0, 0))
+            pygame.draw.rect(self._grp_tab_surf, _bg + (220,), (0, 0, _gtw, 20), 0, 3)
+            screen.blit(self._grp_tab_surf, (gx, gy))
             _bw = 2 if is_foc else 1
             pygame.draw.rect(screen, _bc, (gx, gy, gw - 2, 20), _bw, 3)
             _fs = TF.BODY_MICRO.render(grp, True, gc if is_sel else CLR.DIM)
@@ -712,7 +716,7 @@ class ResearchTreeState:
         # === CENTER: Tree View ===
         tree_x = sidebar_x + sidebar_w + 8
         _detail_reserve = max(380, int(_cr.w * 0.31))
-        tree_w = _cr.w - sidebar_w - _detail_reserve
+        tree_w = _cr.w - sidebar_w - _detail_reserve - TL.MARGIN * 2
         tree_h = sidebar_h
         tree_y = top_y
 
@@ -728,17 +732,28 @@ class ResearchTreeState:
             node_w = 200
             node_h = 54
             tier_spacing = node_w + 30
+            min_tier = min(tier_groups.keys()) if tier_groups else 1
             max_tier = max(tier_groups.keys()) if tier_groups else 1
+
+            # Compute horizontal offset to center the tier range in the tree area
+            _tier_span = (max_tier - min_tier) * tier_spacing + node_w
+            if _tier_span <= tree_w - 20:
+                # All tiers fit — center them
+                _tier_x_offset = (tree_w - _tier_span) // 2
+            else:
+                # Wider than tree — use standard left-aligned with scroll
+                _tier_x_offset = 10
 
             # Clip to tree area
             clip = pygame.Rect(tree_x + 2, tree_y + 22, tree_w - 4, tree_h - 26)
+            _prev_tree_clip = screen.get_clip()
             screen.set_clip(clip)
 
             # Build position map
             positions = {}
             for tier, items in tier_groups.items():
                 for j, (ni, nd) in enumerate(items):
-                    nx = tree_x + 10 + (tier - 1) * tier_spacing - self.scroll
+                    nx = tree_x + _tier_x_offset + (tier - min_tier) * tier_spacing - self.scroll
                     total_h = len(items) * (node_h + 8)
                     avail_h = tree_h - 30
                     start_y = tree_y + 24 + max(0, (avail_h - total_h) // 2)
@@ -802,14 +817,15 @@ class ResearchTreeState:
                     _bg = CLR.mix(CLR.DIM, 0.03) if not is_sel else CLR.mix(CLR.DIM, 0.06)
                     _bc = CLR.DIM if is_sel else CLR.mix(CLR.DIM, 0.20)
 
-                _panel_s = pygame.Surface((node_w, node_h), pygame.SRCALPHA)
-                pygame.draw.rect(_panel_s, _bg + (230,), (0, 0, node_w, node_h), 0, 5)
+                if not hasattr(self, '_node_panel_surf') or self._node_panel_surf.get_size() != (node_w, node_h):
+                    self._node_panel_surf = pygame.Surface((node_w, node_h), pygame.SRCALPHA)
+                    self._node_hl_surf = pygame.Surface((node_w - 4, node_h // 3), pygame.SRCALPHA)
+                    self._node_hl_surf.fill((255, 255, 255, 10))
+                self._node_panel_surf.fill((0, 0, 0, 0))
+                pygame.draw.rect(self._node_panel_surf, _bg + (230,), (0, 0, node_w, node_h), 0, 5)
                 if is_sel:
-                    # Subtle top highlight for selected node
-                    _hl = pygame.Surface((node_w - 4, node_h // 3), pygame.SRCALPHA)
-                    _hl.fill((255, 255, 255, 10))
-                    _panel_s.blit(_hl, (2, 2))
-                screen.blit(_panel_s, (nx, ny))
+                    self._node_panel_surf.blit(self._node_hl_surf, (2, 2))
+                screen.blit(self._node_panel_surf, (nx, ny))
                 _bw = 2 if is_sel else 1
                 pygame.draw.rect(screen, _bc, (nx, ny, node_w, node_h), _bw, 5)
                 if is_sel:
@@ -889,7 +905,7 @@ class ResearchTreeState:
                     _cost_s = TF.BODY_MICRO.render(nd["cost_label"], True, CLR.DIM)
                     screen.blit(_cost_s, (cx_off, cost_y))
 
-            screen.set_clip(None)
+            screen.set_clip(_prev_tree_clip)
 
             # Scroll arrow hints
             arrow_col = CLR.BLUE
@@ -897,7 +913,9 @@ class ResearchTreeState:
             if self.scroll > 0:
                 ax = tree_x + 8
                 pygame.draw.polygon(screen, arrow_col, [(ax + 8, mid_y - 8), (ax, mid_y), (ax + 8, mid_y + 8)])
-            max_scroll = max(0, (max_tier - 1) * tier_spacing - tree_w + node_w + 30)
+            max_scroll = max(0, _tier_x_offset + (max_tier - min_tier) * tier_spacing + node_w - tree_w + 10)
+            self._max_scroll = max_scroll
+            self.scroll = min(self.scroll, max_scroll)  # clamp during render
             if self.scroll < max_scroll:
                 ax = tree_x + tree_w - 16
                 pygame.draw.polygon(screen, arrow_col, [(ax, mid_y - 8), (ax + 8, mid_y), (ax, mid_y + 8)])
@@ -907,7 +925,7 @@ class ResearchTreeState:
 
         # === RIGHT: Detail Panel ===
         dp_x = tree_x + tree_w + 8
-        dp_w = _cr.x + _cr.w - dp_x
+        dp_w = _cr.x + _cr.w - dp_x - TL.MARGIN
         dp_h = sidebar_h
         dp_y = top_y
 
@@ -955,7 +973,7 @@ class ResearchTreeState:
         pygame.draw.rect(screen, _ncol, (dx, dy, dw, 3))
         _ry = dy + 8
         # Name
-        _nf = TF.BODY_MD if TF.BODY_MD.size(nd["name"])[0] <= dw - 100 else TF.BODY_SM
+        _nf = TF.BODY_MD if TF.BODY_MD.size(nd["name"])[0] <= dw - 100 else (TF.BODY_SM if TF.BODY_SM.size(nd["name"])[0] <= dw - 100 else TF.BODY_XS)
         _ns = _nf.render(nd["name"], True, _ncol)
         screen.blit(_ns, (dx + 12, _ry))
         # Status badge
@@ -1017,7 +1035,9 @@ class ResearchTreeState:
                 else:
                     pygame.draw.line(screen, _ch_col, (_ch_icon_x, _ch_icon_y), (_ch_icon_x + 8, _ch_icon_y + 8), 2)
                     pygame.draw.line(screen, _ch_col, (_ch_icon_x + 8, _ch_icon_y), (_ch_icon_x, _ch_icon_y + 8), 2)
-                screen.blit(TF.BODY_XS.render(f'Own {_req_ch} Chassis', True, _ch_col), (dx + 32, _ry)); _ry += 24
+                _ch_txt = f'Own {_req_ch} Chassis'
+                _ch_font = TF.BODY_XS if TF.BODY_XS.size(_ch_txt)[0] <= dw - 48 else TF.BODY_MICRO
+                screen.blit(_ch_font.render(_ch_txt, True, _ch_col), (dx + 32, _ry)); _ry += 24
             # Weapon prerequisite
             if _data.get("prereq_weapon"):
                 from settings import WEAPONS
@@ -1031,7 +1051,9 @@ class ResearchTreeState:
                 else:
                     pygame.draw.line(screen, _w_col, (_w_icon_x, _w_icon_y), (_w_icon_x + 8, _w_icon_y + 8), 2)
                     pygame.draw.line(screen, _w_col, (_w_icon_x + 8, _w_icon_y), (_w_icon_x, _w_icon_y + 8), 2)
-                screen.blit(TF.BODY_XS.render(f'Own {_w_name}', True, _w_col), (dx + 32, _ry)); _ry += 24
+                _wn_txt = f'Own {_w_name}'
+                _wn_font = TF.BODY_XS if TF.BODY_XS.size(_wn_txt)[0] <= dw - 48 else TF.BODY_MICRO
+                screen.blit(_wn_font.render(_wn_txt, True, _w_col), (dx + 32, _ry)); _ry += 24
 
             # Cost
             if st != "done":
@@ -1059,7 +1081,9 @@ class ResearchTreeState:
                     _MAT_ICON_COLS = {"Neutronium": (180, 200, 220), "Plasma Shard": (100, 180, 255), "Void Dust": (180, 130, 255), "Cryo Core": (100, 220, 255), "Solar Ember": (255, 180, 80)}
                     _mic = _MAT_ICON_COLS.get(_mk, (200, 200, 200))
                     pygame.draw.polygon(screen, _mic, [(dx + 18, _ry + 3), (dx + 23, _ry + 13), (dx + 13, _ry + 13)])
-                    screen.blit(TF.BODY_XS.render(f'{_mv} {_mk}', True, _mc_col), (dx + 28, _ry))
+                    _mat_txt = f'{_mv} {_mk}'
+                    _mat_font = TF.BODY_XS if TF.BODY_XS.size(_mat_txt)[0] <= dw - 44 else TF.BODY_MICRO
+                    screen.blit(_mat_font.render(_mat_txt, True, _mc_col), (dx + 28, _ry))
                     _ry += 20
                 _ry += 4
 
@@ -1105,11 +1129,19 @@ class ResearchTreeState:
                     if _ry > dy + dh - 60: break
                     _glbl = GATE_LABELS.get(_gtype, _gtype)
                     _gtxt = f"{_wname}  {_glbl}"
-                    _gts = _gate_font.render(_gtxt, True, CLR.GOLD)
                     # Small weapon icon before text
                     pygame.draw.rect(screen, CLR.GOLD, (dx + 14, _ry + 4, 8, 8), 0, 2)
-                    screen.blit(_gts, (dx + 26, _ry))
-                    _ry += _gate_font.get_height() + 3
+                    # If even BODY_MICRO overflows, wrap to two lines
+                    if _gate_font.size(_gtxt)[0] > _max_w:
+                        _glines = self.app.ui.wrap_text(TF.BODY_MICRO, _gtxt, _max_w)
+                        for _gl in _glines[:2]:
+                            screen.blit(TF.BODY_MICRO.render(_gl, True, CLR.GOLD), (dx + 26, _ry))
+                            _ry += TF.BODY_MICRO.get_height() + 1
+                        _ry += 2
+                    else:
+                        _gts = _gate_font.render(_gtxt, True, CLR.GOLD)
+                        screen.blit(_gts, (dx + 26, _ry))
+                        _ry += _gate_font.get_height() + 3
                 _ry += 4
 
             # Shop unlock info (research -> shop cross-reference)
@@ -1124,8 +1156,9 @@ class ResearchTreeState:
                     _sh_done = _shop_key in sd.get("researched_items", []) or nd["name"] in sd.get("researched_items", [])
                     _sh_col = CLR.GREEN if nd["name"] in sd.get("researched_items", []) else CLR.ORANGE
                     pygame.draw.circle(screen, _sh_col, (dx + 18, _ry + 8), 4)
-                    screen.blit(TF.BODY_XS.render(_shop_label, True, _sh_col), (dx + 28, _ry))
-                    _ry += TF.BODY_XS.get_height() + 3
+                    _sh_font = TF.BODY_XS if TF.BODY_XS.size(_shop_label)[0] <= dw - 44 else TF.BODY_MICRO
+                    screen.blit(_sh_font.render(_shop_label, True, _sh_col), (dx + 28, _ry))
+                    _ry += _sh_font.get_height() + 3
                 _ry += 4
 
         elif _g == "WEAPONS":
@@ -1181,9 +1214,17 @@ class ResearchTreeState:
                                 pygame.draw.line(screen, _ic_col, (ix + 8, iy), (ix, iy + 8), 2)
                             _cross_tag = " [CROSS]" if _rk == "cross" else ""
                             _gtxt = f"{_glbl}{_cross_tag}: {_rname}"
-                            _gts = TF.BODY_MICRO.render(_gtxt, True, CLR.GREEN if _done else CLR.ORANGE)
-                            screen.blit(_gts, (dx + 28, _ry))
-                            _ry += TF.BODY_MICRO.get_height() + 3
+                            _up_max_w = dw - 44
+                            _up_col = CLR.GREEN if _done else CLR.ORANGE
+                            if TF.BODY_MICRO.size(_gtxt)[0] > _up_max_w:
+                                _up_lines = self.app.ui.wrap_text(TF.BODY_MICRO, _gtxt, _up_max_w)
+                                for _ul in _up_lines[:2]:
+                                    screen.blit(TF.BODY_MICRO.render(_ul, True, _up_col), (dx + 28, _ry))
+                                    _ry += TF.BODY_MICRO.get_height() + 1
+                                _ry += 2
+                            else:
+                                screen.blit(TF.BODY_MICRO.render(_gtxt, True, _up_col), (dx + 28, _ry))
+                                _ry += TF.BODY_MICRO.get_height() + 3
                     else:
                         # Single requirement
                         _done = _gate_val in _researched
@@ -1197,9 +1238,17 @@ class ResearchTreeState:
                         # Mark cross-type gates (lv4 is always cross-type)
                         _cross_tag = " [CROSS]" if _gkey == "lv4" else ""
                         _gtxt = f"{_glbl}{_cross_tag}: {_gate_val}"
-                        _gts = TF.BODY_MICRO.render(_gtxt, True, CLR.GREEN if _done else CLR.ORANGE)
-                        screen.blit(_gts, (dx + 28, _ry))
-                        _ry += TF.BODY_MICRO.get_height() + 3
+                        _up_max_w = dw - 44
+                        _up_col = CLR.GREEN if _done else CLR.ORANGE
+                        if TF.BODY_MICRO.size(_gtxt)[0] > _up_max_w:
+                            _up_lines = self.app.ui.wrap_text(TF.BODY_MICRO, _gtxt, _up_max_w)
+                            for _ul in _up_lines[:2]:
+                                screen.blit(TF.BODY_MICRO.render(_ul, True, _up_col), (dx + 28, _ry))
+                                _ry += TF.BODY_MICRO.get_height() + 1
+                            _ry += 2
+                        else:
+                            screen.blit(TF.BODY_MICRO.render(_gtxt, True, _up_col), (dx + 28, _ry))
+                            _ry += TF.BODY_MICRO.get_height() + 3
                 _ry += 4
 
         elif _g == "CRAFTING":
@@ -1215,7 +1264,8 @@ class ResearchTreeState:
                     _mc = CELESTIAL_MATERIALS.get(_mat, {}).get("color", (180, 180, 200))
                     pygame.draw.circle(screen, _mc, (dx + 18, _ry + 9), 5)
                     _mat_txt = f'{_mat}  {_have}/{_amt}'
-                    screen.blit(TF.BODY_XS.render(_mat_txt, True, _col), (dx + 28, _ry))
+                    _cmat_font = TF.BODY_XS if TF.BODY_XS.size(_mat_txt)[0] <= dw - 44 else TF.BODY_MICRO
+                    screen.blit(_cmat_font.render(_mat_txt, True, _col), (dx + 28, _ry))
                     _ry += 20
 
         # Action button

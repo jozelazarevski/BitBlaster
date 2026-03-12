@@ -98,11 +98,27 @@ class UIRenderer:
         self.font_12 = self.font_tiny
         self.font_14 = self.font_small
         self.font_18 = self.font_body
+        # Surface pool: reuse surfaces by (w, h) to avoid per-frame allocation
+        self._surf_pool = {}
+        # Pre-cached footer bar background
+        self._footer_bg = pygame.Surface((self.layout.content_w, 30), pygame.SRCALPHA)
+        self._footer_bg.fill((8, 10, 18, 200))
         # Vignette overlay (replaces scanlines)
         self._vignette = pygame.Surface((WIDTH, HEIGHT), pygame.SRCALPHA)
         self._build_vignette()
         # Pre-cached footer divider gradient
         self._footer_divider = self._build_footer_divider()
+
+    def _get_surf(self, w, h):
+        """Get a reusable SRCALPHA surface of given size. Clears it before returning."""
+        key = (w, h)
+        s = self._surf_pool.get(key)
+        if s is None:
+            s = pygame.Surface((w, h), pygame.SRCALPHA)
+            self._surf_pool[key] = s
+        else:
+            s.fill((0, 0, 0, 0))
+        return s
 
     def _build_vignette(self):
         """Build edge vignette + subtle scanline overlay for CRT depth."""
@@ -135,19 +151,17 @@ class UIRenderer:
         if accent is None:
             accent = UI_BORDER
         # Background with subtle top-to-bottom gradient
-        panel = pygame.Surface((w, h), pygame.SRCALPHA)
-        pygame.draw.rect(panel, CLR_PANEL_BG + (alpha,), (0, 0, w, h), 0, radius)
+        panel = self._get_surf(w, h)
+        pygame.draw.rect(panel, color_alpha(CLR_PANEL_BG, alpha), (0, 0, w, h), 0, radius)
         # Inner top highlight — very faint lighter strip for depth
-        hl = pygame.Surface((w - 4, min(40, h // 4)), pygame.SRCALPHA)
-        hl.fill((255, 255, 255, 6))
-        panel.blit(hl, (2, 2))
+        _hl_h = min(40, h // 4)
+        pygame.draw.rect(panel, (255, 255, 255, 6), (2, 2, w - 4, _hl_h))
         # Inner bottom shadow
-        sh = pygame.Surface((w - 4, min(20, h // 6)), pygame.SRCALPHA)
-        sh.fill((0, 0, 0, 12))
-        panel.blit(sh, (2, h - min(20, h // 6) - 2))
+        _sh_h = min(20, h // 6)
+        pygame.draw.rect(panel, (0, 0, 0, 12), (2, h - _sh_h - 2, w - 4, _sh_h))
         self.screen.blit(panel, (x, y))
         # Border
-        dim_border = (accent[0] // 2, accent[1] // 2, accent[2] // 2)
+        dim_border = dim_color(accent)
         pygame.draw.rect(self.screen, dim_border, (x, y, w, h), border_w, radius)
         # Top accent line (brighter)
         pygame.draw.rect(self.screen, accent, (x + 8, y, w - 16, 2), 0, 1)
@@ -167,15 +181,14 @@ class UIRenderer:
         if accent is None:
             accent = UI_BORDER
         # Background
-        card = pygame.Surface((w, h), pygame.SRCALPHA)
-        pygame.draw.rect(card, CLR_PANEL_BG + (240,), (0, 0, w, h), 0, 6)
+        card = self._get_surf(w, h)
+        pygame.draw.rect(card, color_alpha(CLR_PANEL_BG, 240), (0, 0, w, h), 0, 6)
         # Inner top highlight
-        hl = pygame.Surface((w - 4, min(24, h // 5)), pygame.SRCALPHA)
-        hl.fill((255, 255, 255, 5))
-        card.blit(hl, (2, 2))
+        _hl_h = min(24, h // 5)
+        pygame.draw.rect(card, (255, 255, 255, 5), (2, 2, w - 4, _hl_h))
         self.screen.blit(card, (x, y))
         # Border (dim)
-        dim = (accent[0] // 2, accent[1] // 2, accent[2] // 2)
+        dim = dim_color(accent)
         pygame.draw.rect(self.screen, dim, (x, y, w, h), 1, 6)
         # Top accent stripe
         pygame.draw.rect(self.screen, accent, (x + 4, y, w - 8, 2), 0, 1)
@@ -208,16 +221,6 @@ class UIRenderer:
         if current:
             lines.append(current)
         return lines if lines else [""]
-
-    def truncate_text(self, font, text, max_width_px, suffix="..."):
-        """Truncate text with suffix if it exceeds max_width_px."""
-        if font.size(text)[0] <= max_width_px:
-            return text
-        suffix_w = font.size(suffix)[0]
-        for i in range(len(text), 0, -1):
-            if font.size(text[:i])[0] + suffix_w <= max_width_px:
-                return text[:i] + suffix
-        return suffix
 
     # =======================================================
     #  ANIMATION UTILITIES
@@ -256,7 +259,7 @@ class UIRenderer:
             screen.blit(ss, (x, ny))
             ny += ss.get_height() + 4
         # Gradient divider (re-use cached if matches width, else simple line)
-        dim = (accent[0] // 3, accent[1] // 3, accent[2] // 3)
+        dim = dim_color(accent, 3)
         pygame.draw.line(screen, dim, (x, ny), (x + L.content_w, ny), 1)
         # Bright accent segment on left
         pygame.draw.line(screen, accent, (x, ny), (x + 60, ny), 2)
@@ -308,7 +311,7 @@ class UIRenderer:
             # Icon
             cx = rx + ir
             cy = vy + font.get_height() // 2
-            bright = (min(255, color[0] + 60), min(255, color[1] + 60), min(255, color[2] + 60))
+            bright = brighten_color(color, 60)
             self._draw_res_icon(screen, cx, cy, ir, shape, color, bright)
             rx -= item_gap
 
@@ -347,7 +350,7 @@ class UIRenderer:
         tab_w = (w - gap * (n - 1)) // n
         tab_h = 30
         # Background bar
-        bar_s = pygame.Surface((w, tab_h), pygame.SRCALPHA)
+        bar_s = self._get_surf(w, tab_h)
         bar_s.fill((10, 12, 20, 160))
         self.screen.blit(bar_s, (x, y))
         for i, (label, color) in enumerate(tabs):
@@ -356,22 +359,20 @@ class UIRenderer:
             tab_font = self.font_tiny if self.font_tiny.size(label)[0] <= tab_w - 12 else self.font_micro
             if is_active:
                 # Active: filled with gradient
-                act_s = pygame.Surface((tab_w, tab_h), pygame.SRCALPHA)
-                pygame.draw.rect(act_s, color + (200,), (0, 0, tab_w, tab_h), 0, 4)
+                act_s = self._get_surf(tab_w, tab_h)
+                pygame.draw.rect(act_s, color_alpha(color, 200), (0, 0, tab_w, tab_h), 0, 4)
                 # Lighter top half
-                bright = (min(255, color[0] + 40), min(255, color[1] + 40), min(255, color[2] + 40))
-                hl = pygame.Surface((tab_w - 2, tab_h // 2), pygame.SRCALPHA)
-                hl.fill(bright + (30,))
-                act_s.blit(hl, (1, 1))
+                bright = brighten_color(color, 40)
+                pygame.draw.rect(act_s, color_alpha(bright, 30), (1, 1, tab_w - 2, tab_h // 2))
                 self.screen.blit(act_s, (tx, y))
                 ts = tab_font.render(label, True, (0, 0, 0))
                 # Bottom accent indicator
                 pygame.draw.rect(self.screen, (255, 255, 255), (tx + 6, y + tab_h - 3, tab_w - 12, 2), 0, 1)
             else:
                 # Inactive: outlined
-                dim = (color[0] // 5, color[1] // 5, color[2] // 5)
+                dim = dim_color(color, 5)
                 pygame.draw.rect(self.screen, dim, (tx, y, tab_w, tab_h), 0, 4)
-                pygame.draw.rect(self.screen, (color[0] // 2, color[1] // 2, color[2] // 2),
+                pygame.draw.rect(self.screen, dim_color(color),
                                  (tx, y, tab_w, tab_h), 1, 4)
                 ts = tab_font.render(label, True, color)
             self.screen.blit(ts, (tx + (tab_w - ts.get_width()) // 2, y + (tab_h - ts.get_height()) // 2))
@@ -400,9 +401,7 @@ class UIRenderer:
         # Gradient divider (pre-cached)
         self.screen.blit(self._footer_divider, (L.content_x, fy))
         # Background
-        bg = pygame.Surface((L.content_w, 30), pygame.SRCALPHA)
-        bg.fill((8, 10, 18, 200))
-        self.screen.blit(bg, (L.content_x, fy + 2))
+        self.screen.blit(self._footer_bg, (L.content_x, fy + 2))
         # Text
         if font.size(text)[0] > L.content_w - 24:
             font = self.font_tiny if self.font_tiny.size(text)[0] <= L.content_w - 24 else self.font_micro
@@ -450,13 +449,13 @@ class UIRenderer:
         """Draw a standard list row with hover glow. Returns the row rect."""
         screen = self.screen
         # Row background with alpha
-        row_s = pygame.Surface((w, h), pygame.SRCALPHA)
+        row_s = self._get_surf(w, h)
         if selected:
             # Selection: tinted glow
-            glow_c = (name_color[0] // 6, name_color[1] // 6, name_color[2] // 6)
-            pygame.draw.rect(row_s, glow_c + (200,), (0, 0, w, h), 0, 4)
+            glow_c = dim_color(name_color, 6)
+            pygame.draw.rect(row_s, color_alpha(glow_c, 200), (0, 0, w, h), 0, 4)
         else:
-            pygame.draw.rect(row_s, CLR_ROW_BG + (200,), (0, 0, w, h), 0, 4)
+            pygame.draw.rect(row_s, color_alpha(CLR_ROW_BG, 200), (0, 0, w, h), 0, 4)
         screen.blit(row_s, (x, y))
         # Left accent bar
         text_x = x + 10
@@ -474,11 +473,11 @@ class UIRenderer:
             badge_h = bs.get_height() + 8
             bx = x + w - badge_w - 8
             by = y + (h - badge_h) // 2
-            badge_s = pygame.Surface((badge_w, badge_h), pygame.SRCALPHA)
-            dim = (badge_color[0] // 5, badge_color[1] // 5, badge_color[2] // 5)
-            pygame.draw.rect(badge_s, dim + (180,), (0, 0, badge_w, badge_h), 0, 5)
-            border_col = (badge_color[0] // 2, badge_color[1] // 2, badge_color[2] // 2)
-            pygame.draw.rect(badge_s, border_col + (200,), (0, 0, badge_w, badge_h), 1, 5)
+            badge_s = self._get_surf(badge_w, badge_h)
+            dim = dim_color(badge_color, 5)
+            pygame.draw.rect(badge_s, color_alpha(dim, 180), (0, 0, badge_w, badge_h), 0, 5)
+            border_col = dim_color(badge_color)
+            pygame.draw.rect(badge_s, color_alpha(border_col, 200), (0, 0, badge_w, badge_h), 1, 5)
             screen.blit(badge_s, (bx, by))
             screen.blit(bs, (bx + 8, by + 4))
         # Name — use smaller font if needed
@@ -511,7 +510,7 @@ class UIRenderer:
         if selected:
             pygame.draw.rect(screen, name_color, (x, y, w, h), 1, 4)
         else:
-            pygame.draw.rect(screen, (CLR_DIVIDER[0] // 2, CLR_DIVIDER[1] // 2, CLR_DIVIDER[2] // 2),
+            pygame.draw.rect(screen, dim_color(CLR_DIVIDER),
                              (x, y, w, h), 1, 4)
         return (x, y, w, h)
 
@@ -523,7 +522,7 @@ class UIRenderer:
         pygame.draw.rect(screen, color, (x, y, w, 3), 0, 1)
         # Darken right 60% with overlay
         fade_w = int(w * 0.6)
-        fade_s = pygame.Surface((fade_w, 3), pygame.SRCALPHA)
+        fade_s = self._get_surf(fade_w, 3)
         fade_s.fill((0, 0, 0, 120))
         screen.blit(fade_s, (x + w - fade_w, y))
         # Name with shadow — use smaller font if needed instead of truncating
@@ -604,13 +603,13 @@ class UIRenderer:
         bw = ts.get_width() + 16
         bh = ts.get_height() + 8
         rad = 5
-        badge = pygame.Surface((bw, bh), pygame.SRCALPHA)
+        badge = self._get_surf(bw, bh)
         # Dark transparent fill
-        dim = (bg_color[0] // 5, bg_color[1] // 5, bg_color[2] // 5)
-        pygame.draw.rect(badge, dim + (180,), (0, 0, bw, bh), 0, rad)
+        dim = dim_color(bg_color, 5)
+        pygame.draw.rect(badge, color_alpha(dim, 180), (0, 0, bw, bh), 0, rad)
         # Colored border
-        border_col = (bg_color[0] // 2, bg_color[1] // 2, bg_color[2] // 2)
-        pygame.draw.rect(badge, border_col + (200,), (0, 0, bw, bh), 1, rad)
+        border_col = dim_color(bg_color)
+        pygame.draw.rect(badge, color_alpha(border_col, 200), (0, 0, bw, bh), 1, rad)
         self.screen.blit(badge, (x, y))
         self.screen.blit(ts, (x + 8, y + 4))
         return (bw, bh)
@@ -625,31 +624,27 @@ class UIRenderer:
                     break
         h = font.get_height() + 16
         r = 6
-        btn = pygame.Surface((w, h), pygame.SRCALPHA)
+        btn = self._get_surf(w, h)
         if not enabled:
-            dim = (color[0] // 4, color[1] // 4, color[2] // 4)
-            pygame.draw.rect(btn, dim + (200,), (0, 0, w, h), 0, r)
+            dim = dim_color(color, 4)
+            pygame.draw.rect(btn, color_alpha(dim, 200), (0, 0, w, h), 0, r)
             pygame.draw.rect(self.screen, (50, 50, 60), (x, y, w, h), 1, r)
             self.screen.blit(btn, (x, y))
             ts = font.render(text, True, TEXT_DISABLED)
         elif hovered:
             tint = (min(255, color[0] // 3 + 15), min(255, color[1] // 3 + 20), min(255, color[2] // 3 + 30))
-            pygame.draw.rect(btn, tint + (220,), (0, 0, w, h), 0, r)
+            pygame.draw.rect(btn, color_alpha(tint, 220), (0, 0, w, h), 0, r)
             self.screen.blit(btn, (x, y))
             pygame.draw.rect(self.screen, color, (x, y, w, h), 2, r)
             ts = font.render(text, True, color)
         else:
             # Normal/focused: gradient fill
-            pygame.draw.rect(btn, color + (230,), (0, 0, w, h), 0, r)
+            pygame.draw.rect(btn, color_alpha(color, 230), (0, 0, w, h), 0, r)
             # Top half lighter
-            bright = (min(255, color[0] + 40), min(255, color[1] + 40), min(255, color[2] + 40))
-            hl = pygame.Surface((w - 2, h // 2 - 1), pygame.SRCALPHA)
-            hl.fill(bright + (40,))
-            btn.blit(hl, (1, 1))
+            bright = brighten_color(color, 40)
+            pygame.draw.rect(btn, color_alpha(bright, 40), (1, 1, w - 2, h // 2 - 1))
             # Bottom edge darker
-            sh = pygame.Surface((w - 2, 4), pygame.SRCALPHA)
-            sh.fill((0, 0, 0, 30))
-            btn.blit(sh, (1, h - 5))
+            pygame.draw.rect(btn, (0, 0, 0, 30), (1, h - 5, w - 2, 4))
             self.screen.blit(btn, (x, y))
             if focused:
                 pygame.draw.rect(self.screen, (255, 255, 255), (x - 1, y - 1, w + 2, h + 2), 2, r + 1)
@@ -690,14 +685,14 @@ class UIRenderer:
             # Main fill
             pygame.draw.rect(self.screen, color, (x + 1, y + 1, fill_w - 2, h - 2), 0, r)
             # Bright top third (gradient effect)
-            bright = (min(255, color[0] + 50), min(255, color[1] + 50), min(255, color[2] + 50))
+            bright = brighten_color(color, 50)
             top_h = max(1, (h - 2) // 3)
-            hl = pygame.Surface((fill_w - 2, top_h), pygame.SRCALPHA)
-            hl.fill(bright + (60,))
-            self.screen.blit(hl, (x + 1, y + 1))
+            _hl = self._get_surf(fill_w - 2, top_h)
+            _hl.fill(color_alpha(bright, 60))
+            self.screen.blit(_hl, (x + 1, y + 1))
             # Glow: subtle outer luminance
             if glow and fill_w > 4:
-                glow_s = pygame.Surface((fill_w + 4, h + 4), pygame.SRCALPHA)
+                glow_s = self._get_surf(fill_w + 4, h + 4)
                 pygame.draw.rect(glow_s, (*color[:3], 20), (0, 0, fill_w + 4, h + 4), 0, r + 2)
                 self.screen.blit(glow_s, (x - 1, y - 1))
         # Border
@@ -714,8 +709,8 @@ class UIRenderer:
         if label == "HULL INTEGRITY":
             if pct <= 0.33: color = ENEMY_COLOR
             elif pct <= 0.66: color = AMMO_COLOR
-        dim = (max(0, color[0] // 3), max(0, color[1] // 3), max(0, color[2] // 3))
-        bright = (min(255, color[0] + 80), min(255, color[1] + 80), min(255, color[2] + 80))
+        dim = dim_color(color, 3)
+        bright = brighten_color(color, 80)
         # --- Label row (above bar) ---
         lbl_y = y - 16
         # Icon diamond before label
@@ -756,13 +751,13 @@ class UIRenderer:
                 pygame.draw.line(screen, bright, (x + fw - 1, y + 2), (x + fw - 1, y + h - 3))
             # Glow overlay
             if glow:
-                gs = pygame.Surface((fw + 4, h + 4), pygame.SRCALPHA)
+                gs = self._get_surf(fw + 4, h + 4)
                 gs.fill((*color[:3], 30))
                 screen.blit(gs, (x - 1, y - 1))
         # --- Low health warning pulse ---
         if label == "HULL INTEGRITY" and 0 < pct < 0.33:
             pulse_a = int(18 + 14 * abs(math.sin(t_now * 0.006))) if t_now else 20
-            ws = pygame.Surface((w + 8, h + 8), pygame.SRCALPHA)
+            ws = self._get_surf(w + 8, h + 8)
             ws.fill((*color[:3], pulse_a))
             screen.blit(ws, (x - 4, y - 4))
         # --- Border (subtle, colored when active) ---
@@ -778,10 +773,10 @@ class UIRenderer:
             seg_w = int((w - 2) * ratio / max(total_ratio, 0.01))
             if seg_w > 1:
                 pygame.draw.rect(self.screen, color, (sx, y + 1, seg_w, h - 2))
-                bright = (min(255, color[0] + 60), min(255, color[1] + 60), min(255, color[2] + 60))
+                bright = brighten_color(color, 60)
                 pygame.draw.rect(self.screen, bright, (sx, y + 1, seg_w, max(1, h // 3)))
                 if seg_w > 20:
-                    _lbl_col = (min(255, color[0] + 100), min(255, color[1] + 100), min(255, color[2] + 100))
+                    _lbl_col = brighten_color(color, 100)
                     ls = self.font_micro.render(label, True, _lbl_col)
                     if ls.get_width() < seg_w - 4:
                         self.screen.blit(ls, (sx + seg_w // 2 - ls.get_width() // 2,
@@ -807,7 +802,7 @@ class UIRenderer:
         for i in range(max_pips):
             if i < rating:
                 pygame.draw.rect(screen, color, (px, y + 1, pip_w, pip_h), 0, 2)
-                bright = (min(255, color[0] + 60), min(255, color[1] + 60), min(255, color[2] + 60))
+                bright = brighten_color(color, 60)
                 pygame.draw.rect(screen, bright, (px, y + 1, pip_w, pip_h // 2), 0, 2)
             else:
                 pygame.draw.rect(screen, CLR_BAR_BG, (px, y + 1, pip_w, pip_h), 0, 2)
@@ -868,12 +863,12 @@ class UIRenderer:
         if fill_segs > 0:
             end_a = math.radians(arc_start_deg - (fill_segs / segs) * arc_sweep_deg)
             ep = (int(cx + radius * math.cos(end_a)), int(cy - radius * math.sin(end_a)))
-            bright = (min(255, color[0] + 60), min(255, color[1] + 60), min(255, color[2] + 60))
+            bright = brighten_color(color, 60)
             pygame.draw.circle(self.screen, bright, ep, width // 2 + 1)
 
     def draw_targeting_ring(self, cx, cy, radius, color):
         """Simplified targeting ring for ship preview."""
-        dim = (color[0] // 3, color[1] // 3, color[2] // 3)
+        dim = dim_color(color, 3)
         # Main ring
         pygame.draw.circle(self.screen, color, (cx, cy), radius, 2)
         # Inner ring
@@ -896,7 +891,7 @@ class UIRenderer:
         """Draw a procedural icon based on synergy/device type tag."""
         cx, cy = x + size // 2, y + size // 2
         r = size // 2 - 4
-        dim = (color[0] // 2, color[1] // 2, color[2] // 2)
+        dim = dim_color(color)
         # Background circle
         pygame.draw.circle(self.screen, (20, 25, 35), (cx, cy), r + 2)
         pygame.draw.circle(self.screen, dim, (cx, cy), r + 2, 1)
@@ -952,7 +947,7 @@ class UIRenderer:
     def draw_large_icon(self, x, y, size, tag, color):
         """Draw a larger detail panel icon."""
         pygame.draw.rect(self.screen, (15, 18, 28), (x, y, size, size), 0, 8)
-        pygame.draw.rect(self.screen, (color[0] // 3, color[1] // 3, color[2] // 3),
+        pygame.draw.rect(self.screen, dim_color(color, 3),
                          (x, y, size, size), 1, 8)
         self.draw_synergy_icon(x + size // 2 - size // 3, y + size // 2 - size // 3,
                                size * 2 // 3, tag, color)
@@ -975,7 +970,7 @@ class UIRenderer:
         self.screen.blit(wave_s, (x + 6, y + 3))
         phase_s = f.render(phase.upper(), True, col)
         pw = phase_s.get_width() + 8
-        pygame.draw.rect(self.screen, (col[0] // 5, col[1] // 5, col[2] // 5),
+        pygame.draw.rect(self.screen, dim_color(col, 5),
                          (x + bw + 4, y + 2, pw, 20), 0, 3)
         pygame.draw.rect(self.screen, col, (x + bw + 4, y + 2, pw, 20), 1, 3)
         self.screen.blit(phase_s, (x + bw + 8, y + 4))
@@ -1146,12 +1141,10 @@ class UIRenderer:
         pygame.draw.rect(self.screen, (20, 24, 35), (x, y, 6, track_h), 0, 3)
         pygame.draw.rect(self.screen, (30, 35, 48), (x, y, 6, track_h), 1, 3)
         # Thumb (with gradient)
-        thumb_s = pygame.Surface((6, thumb_h), pygame.SRCALPHA)
-        pygame.draw.rect(thumb_s, color + (180,), (0, 0, 6, thumb_h), 0, 3)
+        thumb_s = self._get_surf(6, thumb_h)
+        pygame.draw.rect(thumb_s, color_alpha(color, 180), (0, 0, 6, thumb_h), 0, 3)
         # Brighter top half
-        hl = pygame.Surface((4, thumb_h // 2), pygame.SRCALPHA)
-        hl.fill((255, 255, 255, 20))
-        thumb_s.blit(hl, (1, 1))
+        pygame.draw.rect(thumb_s, (255, 255, 255, 20), (1, 1, 4, thumb_h // 2))
         self.screen.blit(thumb_s, (x, thumb_y))
 
     def draw_empty_state(self, x, y, w, h, message):
@@ -1192,18 +1185,18 @@ class UIRenderer:
         mx = (WIDTH - mw) // 2
         my = HEIGHT - 85
         # Drop shadow
-        shadow = pygame.Surface((mw + 4, mh + 4), pygame.SRCALPHA)
+        shadow = self._get_surf(mw + 4, mh + 4)
         shadow.fill((0, 0, 0, 60))
         self.screen.blit(shadow, (mx - 2, my + 2))
         # Background
-        bg = pygame.Surface((mw, mh), pygame.SRCALPHA)
-        dark = (color[0] // 8, color[1] // 8, color[2] // 8)
-        pygame.draw.rect(bg, dark + (220,), (0, 0, mw, mh), 0, 6)
+        bg = self._get_surf(mw, mh)
+        dark = dim_color(color, 8)
+        pygame.draw.rect(bg, color_alpha(dark, 220), (0, 0, mw, mh), 0, 6)
         self.screen.blit(bg, (mx, my))
         # Left accent bar
         pygame.draw.rect(self.screen, color, (mx, my + 4, 3, mh - 8), 0, 1)
         # Border
-        dim = (color[0] // 2, color[1] // 2, color[2] // 2)
+        dim = dim_color(color)
         pygame.draw.rect(self.screen, dim, (mx, my, mw, mh), 1, 6)
         # Text
         self.screen.blit(ms, (mx + 24, my + (mh - ms.get_height()) // 2))

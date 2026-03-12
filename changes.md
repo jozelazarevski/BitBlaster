@@ -4,6 +4,96 @@ All changes made by Claude across sessions.
 
 ---
 
+## v3.0.0 - Game Theory Systems (Engagement Overhaul)
+
+### New Features
+
+#### The Gambit (Risk Escalation)
+- After each wave clear, choose RAISE (+0.5x multiplier), BANK (lock for end-of-run bonus), or ALL IN (double multiplier, lose all if you die next wave).
+- Gambit multiplier shown in HUD (top center). Banked value applied to final credits at game over.
+- ALL IN flags: dying with ALL IN active resets banked multiplier to 1.0x.
+- Available from wave 2 onward.
+
+#### Boss Wagers (Commitment Device)
+- Before every boss wave, choose a wager tier: PASS (free), BOLD (500cr for 1500cr + 25% boss HP), RECKLESS (1500cr for 5000cr + 50% HP), LEGENDARY (3000cr for 12000cr + 100% HP + materials + title).
+- Credits deducted immediately. Win = payout + loot. Die = credits lost.
+- Legendary wager titles persist in save data (e.g. "Sentinel Slayer").
+
+#### Black Market (Information Asymmetry)
+- New explore event: mystery crate dealer with 3-4 crates (Rusty 100cr, Sealed 300cr, Void 600cr, Insider 400cr after 5 purchases).
+- Each crate has hidden probability weights for okay/good/great/jackpot/trap rewards.
+- Trap: spawns 3 elite enemies. Jackpot: 500-800cr + 3 materials.
+- Pirate reputation (-3) gives 15% discount.
+
+#### Nemesis System (Nash Equilibrium)
+- Adaptive elite enemy spawns every 8 waves starting wave 12.
+- Immune to your most-used damage type, resistant to 2nd, weak (2.5x) to least-used.
+- HUD pie chart shows your damage type distribution when Nemesis is present.
+- Rewards: 2x credits + guaranteed material drop.
+- Forces balanced weapon usage — dominant strategy is diversification.
+
+#### Reputation Duality (Hero vs Pirate)
+- Persistent reputation meter (-10 to +10) based on moral choices.
+- Protect cargo ships (+1 HERO), save civilians (+1 HERO), cooperate with mercs (+1 HERO).
+- Destroy cargo (-2 PIRATE), betray mercs (-2 PIRATE).
+- HERO bonuses: allied patrol at boss waves (3+), shop discount (5+), emergency reinforcements at low HP (7+), permanent ally + reward bonus (10 GUARDIAN).
+- PIRATE bonuses: plunder +50% (−3), stolen materials + bounty hunters (−5), hijack enemies (−7), +25% kill credits + frequent bounty hunters (−10 OUTLAW).
+- NPC cargo ships and civilian pods spawn every 5-8 waves for reputation events.
+- Bounty Hunters: strong enemies that spawn for pirate-path players, dropping great loot.
+
+#### Mercenary Encounters (Prisoner's Dilemma)
+- Every 4-6 waves during explore, a mercenary ship appears with 3 choices: ALLY, AMBUSH, IGNORE.
+- Merc's hidden decision based on merc_reputation (persists across runs): always cooperates at 5+, always defects at -3.
+- ALLY + cooperate = merc fights alongside you. ALLY + defect = merc steals pickups.
+- AMBUSH + low trust = merc fights back (hostile). AMBUSH + high trust = instant loot.
+- Merc reputation tied to global reputation system.
+
+### Technical Changes
+- 3 new entity classes in enemies.py: NemesisEnemy, BountyHunter, MercenaryShip.
+- 6 new settings.py constant blocks: GAMBIT, MERC_ENCOUNTER, NEMESIS_CONFIG, BLACK_MARKET, REPUTATION_CONFIG, BOSS_WAGERS.
+- 5 new save_data fields: merc_reputation, reputation, black_market_purchases, wager_titles, gambit_lifetime_banked.
+- Gambit/Wager/BlackMarket/Merc selection overlays with card-based UI.
+- Damage type tracking (run-wide) for Nemesis adaptation.
+- Reputation HUD badge and damage type pie chart.
+
+### UI/Design Fixes (v3.0.1)
+- All GT overlays (Gambit, Wager, Black Market, Merc) now use word-wrapped descriptions with `set_clip()` overflow protection.
+- Rich narrative descriptions added to Boss Wagers and Mercenary options in settings.py.
+- Black Market crates now have full story descriptions and hints instead of bare labels.
+- Curse Selection and Pirate Negotiation overlays updated with `set_clip()` + word-wrap to prevent text overflow.
+- All GT overlays store card rects for mouse click support (clickable cards).
+- Number key handlers (1-4) added to Black Market overlay for consistent input.
+- ESC key added to Wager (auto-selects PASS) and Merc (auto-selects IGNORE) overlays.
+- Fixed GameOverState bug: gambit bonus was applied inside `draw()` (per-frame) via `pop()`. Moved to `enter()` so bonus is applied once and displayed consistently.
+- Fixed mission panel text: removed forbidden `area=` parameter clipping. Now uses font fallback (BODY_XS to BODY_MICRO) for mission name, progress, and description text.
+- Fixed score HUD: removed `area=` clipping, now uses smaller font fallback when score number is too wide.
+- GT HUD badges now stack dynamically: Gambit badge at Y=54, Boss Wager badge stacks below it with 6px gap. No more overlap.
+- Nemesis pie chart repositioned to avoid potential overlap with curse badge.
+- Merc encounter overlay now shows trust level description (Trusted Ally, Cautious, Unknown, Suspicious, Hostile) based on reputation.
+
+### New Copilots + Research Tree Fixes (v3.0.2)
+- **3 new copilots**: Nova (Solar Flare DPS), Zara (Time Fracture support), Rex (Lucky Magnet utility).
+- Nova: every 5 seconds erupts in plasma nova, 3 damage to all enemies/bosses within 150px. Expanding ring visual + ambient glow.
+- Zara: on player HP damage, all enemies/bosses within 200px slowed by 60% for 3 seconds. Temporal shimmer ring visual. Added `slow_timer` to Enemy and Boss classes.
+- Rex: doubles pickup collection range. 25% chance to double all pickup values (health, ammo, credits, shields, power, supply drops). "LUCKY!" floating text on doubled pickups.
+- 3 new copilot sprites (24x24): Nova (fiery plasma orb with tendrils), Zara (hourglass with temporal rings), Rex (magnet drone with horseshoe and luck charm).
+- Copilot screen layout fixed: left panel from 55% to 45%, badge width calculation corrected (24px not 44px), dynamic row height based on copilot count.
+- Research tree detail panel: added font fallback (BODY_XS to BODY_MICRO) for chassis prereq, weapon prereq, material cost, shop unlock labels. Added word-wrap for gate unlock text and upgrade path text that overflow at BODY_MICRO.
+- Research tree node name font fallback extended to 3 tiers (BODY_MD to BODY_SM to BODY_XS).
+
+### Files Changed
+- `settings.py`: Added all Game Theory constants. Added rich desc/hint fields to BOSS_WAGERS. Added 3 new copilots (Nova, Zara, Rex) to COPILOTS dict.
+- `enemies.py`: Added NemesisEnemy, BountyHunter, MercenaryShip classes. Added `slow_timer` attribute to Enemy and Boss for Zara temporal slow effect.
+- `playing_state.py`: Added GT state variables, methods, entity update loops, handle_events, draw overlays/HUD. Fixed all text overflow and clipping issues. Added Zara time fracture hook in damage_player(). Added Rex magnet range doubling and pickup value doubling.
+- `menu_states.py`: GameOverState gambit multiplier application moved to enter(), reputation display. Copilot screen: added Nova/Zara/Rex to ability details, fixed layout proportions.
+- `copilots.py`: Added Nova (solar flare), Zara (pass - handled by PlayingState), Rex (pass - handled by PlayingState) update and draw behaviors.
+- `sprites.py`: Added 3 new copilot sprites for Nova, Zara, Rex.
+- `research_tree_state.py`: Fixed text overflow in detail panel for prerequisites, material costs, gate unlocks, shop unlocks, and upgrade paths.
+- `main.py`: Added 5 new save_data fields.
+- `GAMEPLAY_SYSTEMS.md`: Updated copilot section with all 8 copilots, abilities, roles, and unlock gates.
+
+---
+
 ## v2.6.0 - Pixel Art Sprite System
 
 ### New Features

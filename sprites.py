@@ -250,6 +250,38 @@ def _spine_line(surf, cx, cy, r, y_start, y_end, color, width=1):
                     (cx, int(cy + y_end * r)), width)
 
 
+# --- Tier 4-5 capital ship helpers ---
+
+def _reactor_core(surf, cx, cy, r, color, y_frac=0.04, radius_frac=0.18):
+    """Draw a large glowing reactor/energy core — capital ship centerpiece."""
+    _rr = max(5, int(r * radius_frac))
+    _ry = int(cy + r * y_frac)
+    _gs = _surf(surf.get_width(), surf.get_height())
+    pygame.draw.circle(_gs, (*color[:3], 35), (cx, _ry), _rr + 6)
+    surf.blit(_gs, (0, 0))
+    pygame.draw.circle(surf, _shade(color, 0.3), (cx, _ry), _rr + 3)
+    pygame.draw.circle(surf, _shade(color, 0.5), (cx, _ry), _rr + 3, 1)
+    pygame.draw.circle(surf, color, (cx, _ry), _rr)
+    pygame.draw.circle(surf, _add(color, 40), (cx, _ry), max(2, int(_rr * 0.7)))
+    pygame.draw.circle(surf, (255, 255, 255), (cx, _ry), max(1, int(_rr * 0.3)))
+    pygame.draw.circle(surf, _shade(color, 0.4), (cx, _ry), _rr, 1)
+    pygame.draw.circle(surf, _shade(color, 0.6), (cx, _ry), max(2, int(_rr * 0.7)), 1)
+
+
+def _weapon_pod(surf, cx, cy, r, pos_x, pos_y, color, barrel_frac=0.12):
+    """Draw a weapon pod (housing + vertical barrel) at fractional position."""
+    _px2 = int(cx + pos_x * r)
+    _py2 = int(cy + pos_y * r)
+    _pw = max(3, int(r * 0.05))
+    _ph = max(6, int(r * 0.12))
+    pygame.draw.rect(surf, _shade(color, 0.4),
+                     (_px2 - _pw, _py2 - _ph // 2, _pw * 2, _ph))
+    pygame.draw.rect(surf, _shade(color, 0.2),
+                     (_px2 - _pw, _py2 - _ph // 2, _pw * 2, _ph), 1)
+    _weapon_port_v(surf, _px2, _py2 - _ph // 2,
+                   _add(color, 30), max(4, int(r * barrel_frac)), 2)
+
+
 # --- Detailed ship drawing functions per behavior archetype ---
 # ALL ships face UP (nose at negative y, tail at positive y).
 # This matches Enemy.draw(): _rot_angle = -_ang_snap - 90
@@ -330,6 +362,30 @@ def _draw_rush_ship(s, sz, base, tier):
     # -- Cockpit canopy --
     _cockpit_canopy(s, cx, cy, r, 0, -0.42, _hi, 0.06, 0.12)
 
+    # --- Tier 4+ Capital Interceptor ---
+    if tier >= 4:
+        for _wx in (-1, 1):
+            _hull_layer(s, cx, cy, r,
+                        [(_wx * 0.62, 0.15), (_wx * 0.92, 0.24),
+                         (_wx * 0.86, 0.38), (_wx * 0.58, 0.3)],
+                        _shade(base, 0.35), _dk)
+            _weapon_port_v(s, int(cx + _wx * 0.76 * r), int(cy + 0.16 * r),
+                          _hi, max(4, int(r * 0.12)), 2)
+        _engine_cluster(s, cx, cy, r, [(-0.38, 0.54), (0.38, 0.54)],
+                        radius_frac=0.05)
+    if tier >= 5:
+        for _wx in (-1, 1):
+            _hull_layer(s, cx, cy, r,
+                        [(_wx * 0.82, 0.08), (_wx * 1.08, 0.16),
+                         (_wx * 1.04, 0.3), (_wx * 0.8, 0.24)],
+                        _shade(base, 0.3), _dk)
+            _weapon_port_v(s, int(cx + _wx * 0.95 * r), int(cy + 0.1 * r),
+                          _lt, max(3, int(r * 0.1)), 1)
+        for _bx in (-0.06, 0.06):
+            _weapon_port_v(s, int(cx + _bx * r), int(cy - r * 0.62),
+                          _hi, max(6, int(r * 0.18)), 2)
+        _reactor_core(s, cx, cy, r, _hi, y_frac=0.08, radius_frac=0.1)
+
 
 def _draw_strafe_ship(s, sz, base, tier):
     """Wide-wing fighter. Faces UP. Balanced wings with engine nacelles."""
@@ -407,6 +463,32 @@ def _draw_strafe_ship(s, sz, base, tier):
 
     # -- Cockpit canopy --
     _cockpit_canopy(s, cx, cy, r, 0, -0.36, _hi, 0.07, 0.13)
+
+    # --- Tier 4+ Heavy Fighter ---
+    if tier >= 4:
+        for _wx in (-1, 1):
+            _hull_layer(s, cx, cy, r,
+                        [(_wx * 0.72, 0.06), (_wx * 1.0, 0.14),
+                         (_wx * 0.96, 0.3), (_wx * 0.68, 0.24)],
+                        _shade(base, 0.35), _dk)
+            _weapon_pod(s, cx, cy, r, _wx * 0.86, 0.12, _lt)
+        _engine_cluster(s, cx, cy, r,
+                        [(-0.56, 0.52), (0.56, 0.52)], radius_frac=0.05)
+        for _wx in (-1, 1):
+            _detail_rect(s, cx, cy, r, _wx * 0.34, 0.08, 0.06, 0.06, _dk2, _dk)
+    if tier >= 5:
+        for _wx in (-1, 1):
+            _hull_layer(s, cx, cy, r,
+                        [(_wx * 0.92, -0.02), (_wx * 1.14, 0.1),
+                         (_wx * 1.1, 0.26), (_wx * 0.88, 0.18)],
+                        _shade(base, 0.28), _dk)
+            _weapon_port_v(s, int(cx + _wx * 1.04 * r), int(cy + 0.04 * r),
+                          _lt, max(5, int(r * 0.14)), 2)
+            _weapon_port_v(s, int(cx + _wx * 0.68 * r), int(cy - 0.04 * r),
+                          _lt, max(4, int(r * 0.12)), 2)
+        _engine_cluster(s, cx, cy, r,
+                        [(-0.7, 0.48), (0.7, 0.48)], radius_frac=0.04)
+        _reactor_core(s, cx, cy, r, _hi, y_frac=0.04, radius_frac=0.14)
 
 
 def _draw_snipe_ship(s, sz, base, tier):
@@ -488,6 +570,39 @@ def _draw_snipe_ship(s, sz, base, tier):
 
     # -- Cockpit (small, behind barrel) --
     _cockpit_canopy(s, cx, cy, r, 0, -0.18, _hi, 0.06, 0.1)
+
+    # --- Tier 4+ Heavy Sniper ---
+    if tier >= 4:
+        for _fx in (-1, 1):
+            _hull_layer(s, cx, cy, r,
+                        [(_fx * 0.42, 0.3), (_fx * 0.68, 0.38),
+                         (_fx * 0.64, 0.52), (_fx * 0.38, 0.46)],
+                        _shade(base, 0.35), _dk)
+            _weapon_port_v(s, int(cx + _fx * 0.55 * r), int(cy + 0.32 * r),
+                          _lt, max(3, int(r * 0.1)), 1)
+        for _ry2 in (-0.7, -0.55, -0.42):
+            _rw2 = max(2, int(r * 0.06))
+            pygame.draw.line(s, _dk,
+                            (int(cx - _rw2), int(cy + _ry2 * r)),
+                            (int(cx + _rw2), int(cy + _ry2 * r)), 1)
+    if tier >= 5:
+        for _bx2 in (-0.04, 0.04):
+            _bw3 = max(2, int(r * 0.05))
+            _blen3 = int(r * 0.35)
+            _bx3 = int(cx + _bx2 * r) - _bw3 // 2
+            _by3 = int(cy - r * 0.72)
+            pygame.draw.rect(s, _shade(base, 0.42), (_bx3, _by3, _bw3, _blen3))
+            pygame.draw.rect(s, _dk, (_bx3, _by3, _bw3, _blen3), 1)
+            pygame.draw.circle(s, _hi, (int(cx + _bx2 * r), _by3),
+                              max(1, int(r * 0.04)))
+        for _fx in (-1, 1):
+            _hull_layer(s, cx, cy, r,
+                        [(_fx * 0.52, 0.36), (_fx * 0.82, 0.44),
+                         (_fx * 0.78, 0.56), (_fx * 0.48, 0.5)],
+                        _shade(base, 0.3), _dk)
+            _engine_glow(s, int(cx + _fx * 0.65 * r), int(cy + 0.5 * r),
+                        (255, 140, 0), max(1, int(r * 0.04)))
+        _reactor_core(s, cx, cy, r, _hi, y_frac=0.06, radius_frac=0.1)
 
 
 def _draw_orbit_ship(s, sz, base, tier):
@@ -575,6 +690,32 @@ def _draw_orbit_ship(s, sz, base, tier):
     # -- Cockpit canopy --
     _cockpit_canopy(s, cx, cy, r, 0, -0.3, _hi, 0.08, 0.12)
 
+    # --- Tier 4+ Heavy Gunship ---
+    if tier >= 4:
+        for _wx in (-1, 1):
+            _hull_layer(s, cx, cy, r,
+                        [(_wx * 0.56, -0.16), (_wx * 0.78, -0.06),
+                         (_wx * 0.76, 0.18), (_wx * 0.54, 0.12)],
+                        _shade(base, 0.38), _dk)
+            _weapon_port_v(s, int(cx + _wx * 0.68 * r), int(cy - 0.1 * r),
+                          _hi, max(5, int(r * 0.14)), 2)
+            _weapon_port_v(s, int(cx + _wx * 0.56 * r), int(cy + 0.16 * r),
+                          _lt, max(4, int(r * 0.1)), 2)
+        _engine_cluster(s, cx, cy, r,
+                        [(-0.44, 0.56), (0.44, 0.56)], radius_frac=0.05)
+    if tier >= 5:
+        for _wx in (-1, 1):
+            _hull_layer(s, cx, cy, r,
+                        [(_wx * 0.7, -0.22), (_wx * 0.94, -0.1),
+                         (_wx * 0.92, 0.14), (_wx * 0.68, 0.06)],
+                        _shade(base, 0.32), _dk)
+            _weapon_pod(s, cx, cy, r, _wx * 0.82, -0.04, _lt)
+            _weapon_port_v(s, int(cx + _wx * 0.82 * r), int(cy + 0.1 * r),
+                          _lt, max(4, int(r * 0.12)), 2)
+        _engine_cluster(s, cx, cy, r,
+                        [(-0.54, 0.54), (0.54, 0.54)], radius_frac=0.04)
+        _reactor_core(s, cx, cy, r, _hi, y_frac=-0.02, radius_frac=0.2)
+
 
 def _draw_teleport_ship(s, sz, base, tier):
     """Alien phase ship. Faces UP. Three-pronged claw with energy core."""
@@ -646,6 +787,38 @@ def _draw_teleport_ship(s, sz, base, tier):
     _engine_cluster(s, cx, cy, r, [(0, 0.55)],
                     color=_hi, radius_frac=0.06)
 
+    # --- Tier 4+ Phase Capital ---
+    if tier >= 4:
+        for _wx in (-1, 1):
+            _hull_layer(s, cx, cy, r,
+                        [(_wx * 0.52, -0.48), (_wx * 0.42, -0.28),
+                         (_wx * 0.34, -0.1), (_wx * 0.44, -0.08),
+                         (_wx * 0.6, -0.24), (_wx * 0.62, -0.4)],
+                        _shade(base, 0.38), _dk)
+        _core_r4 = max(5, int(r * 0.18))
+        _core_y4 = int(cy + r * 0.12)
+        pygame.draw.circle(s, _hi, (cx, _core_y4), _core_r4)
+        pygame.draw.circle(s, _add(_hi, 60), (cx, _core_y4), max(2, _core_r4 - 2))
+        pygame.draw.circle(s, (255, 255, 255), (cx, _core_y4), max(1, _core_r4 - 3))
+    if tier >= 5:
+        for _wx in (-1, 1):
+            _hull_layer(s, cx, cy, r,
+                        [(_wx * 0.64, -0.38), (_wx * 0.56, -0.18),
+                         (_wx * 0.48, 0.0), (_wx * 0.58, 0.04),
+                         (_wx * 0.72, -0.14), (_wx * 0.74, -0.3)],
+                        _shade(base, 0.34), _dk)
+            pygame.draw.circle(s, _hi,
+                              (int(cx + _wx * 0.68 * r), int(cy - 0.36 * r)),
+                              max(2, int(r * 0.05)))
+        for _nx, _ny in [(-0.28, 0.22), (0.28, 0.22)]:
+            _nr5 = max(3, int(r * 0.08))
+            pygame.draw.circle(s, _hi,
+                              (int(cx + _nx * r), int(cy + _ny * r)), _nr5)
+            pygame.draw.circle(s, _add(_hi, 80),
+                              (int(cx + _nx * r), int(cy + _ny * r)),
+                              max(1, _nr5 - 2))
+        _reactor_core(s, cx, cy, r, _hi, y_frac=0.12, radius_frac=0.16)
+
 
 def _draw_swarm_ship(s, sz, base, tier):
     """Compact drone. Faces UP. Small clean triangular unit."""
@@ -693,6 +866,17 @@ def _draw_swarm_ship(s, sz, base, tier):
 
     # -- Engine glow at tail --
     _engine_glow(s, cx, int(cy + r * 0.5), (255, 140, 0), max(1, int(r * 0.06)))
+
+    # --- Tier 4+ Enhanced Swarm Unit ---
+    if tier >= 4:
+        for _wx in (-1, 1):
+            pygame.draw.line(s, _lt,
+                            (int(cx + _wx * 0.36 * r), int(cy + 0.12 * r)),
+                            (int(cx + _wx * 0.56 * r), int(cy + 0.3 * r)), 1)
+        _er4 = max(2, int(r * 0.12))
+        _ey4 = int(cy - r * 0.18)
+        pygame.draw.circle(s, _add(_hi, 30), (cx, _ey4), _er4)
+        pygame.draw.circle(s, (255, 255, 255), (cx, _ey4), max(1, _er4 - 1))
 
 
 def _draw_bomb_ship(s, sz, base, tier):
@@ -761,6 +945,25 @@ def _draw_bomb_ship(s, sz, base, tier):
         _x2 = cx + int(math.cos(_a) * r * 0.64)
         _y2 = cy + int(math.sin(_a) * r * 0.64)
         pygame.draw.line(s, _dk2, (_x1, _y1), (_x2, _y2), 1)
+
+    # --- Tier 4+ Heavy Bomber ---
+    if tier >= 4:
+        for _bx4 in (-0.52, 0.52):
+            _hull_layer(s, cx, cy, r,
+                        [(_bx4 - 0.12, -0.14), (_bx4 + 0.12, -0.14),
+                         (_bx4 + 0.12, 0.18), (_bx4 - 0.12, 0.18)],
+                        _shade(base, 0.35), _dk)
+            pygame.draw.circle(s, (255, 80, 30),
+                              (int(cx + _bx4 * r), int(cy)),
+                              max(2, int(r * 0.05)))
+        pygame.draw.circle(s, _shade(base, 0.6), (cx, cy), int(r * 0.58), 2)
+        for _i4 in range(6):
+            _a4 = math.radians(60 * _i4 - 60)
+            _x14 = cx + int(math.cos(_a4) * r * 0.54)
+            _y14 = cy + int(math.sin(_a4) * r * 0.54)
+            _x24 = cx + int(math.cos(_a4) * r * 0.72)
+            _y24 = cy + int(math.sin(_a4) * r * 0.72)
+            pygame.draw.line(s, _lt, (_x14, _y14), (_x24, _y24), 2)
 
 
 def _draw_tank_ship(s, sz, base, tier):
@@ -852,6 +1055,35 @@ def _draw_tank_ship(s, sz, base, tier):
 
     # -- Cockpit (small, recessed behind ram plate) --
     _cockpit_canopy(s, cx, cy, r, 0, -0.3, _hi, 0.06, 0.08)
+
+    # --- Tier 4+ Capital Warship ---
+    if tier >= 4:
+        for _sx in (-1, 1):
+            _hull_layer(s, cx, cy, r,
+                        [(_sx * 0.58, -0.14), (_sx * 0.82, -0.04),
+                         (_sx * 0.8, 0.22), (_sx * 0.56, 0.16)],
+                        _shade(base, 0.35), _dk)
+            _weapon_port_v(s, int(cx + _sx * 0.7 * r), int(cy - 0.02 * r),
+                          _hi, max(5, int(r * 0.14)), 2)
+            _hull_layer(s, cx, cy, r,
+                        [(_sx * 0.34, 0.3), (_sx * 0.58, 0.34),
+                         (_sx * 0.54, 0.48), (_sx * 0.3, 0.44)],
+                        _shade(base, 0.42), _dk)
+        _engine_cluster(s, cx, cy, r,
+                        [(-0.44, 0.58), (0.44, 0.58)], radius_frac=0.06)
+    if tier >= 5:
+        for _sx in (-1, 1):
+            _hull_layer(s, cx, cy, r,
+                        [(_sx * 0.74, -0.2), (_sx * 1.0, -0.08),
+                         (_sx * 0.98, 0.16), (_sx * 0.72, 0.1)],
+                        _shade(base, 0.3), _dk)
+            for _gy5 in (-0.08, 0.0, 0.08):
+                _weapon_port_v(s, int(cx + _sx * 0.88 * r), int(cy + _gy5 * r),
+                              _lt, max(4, int(r * 0.1)), 1)
+            _weapon_pod(s, cx, cy, r, _sx * 0.86, 0.06, _lt)
+        _engine_cluster(s, cx, cy, r,
+                        [(-0.56, 0.56), (0.56, 0.56)], radius_frac=0.05)
+        _reactor_core(s, cx, cy, r, _hi, y_frac=-0.02, radius_frac=0.22)
 
 
 # =======================================================================
@@ -2306,112 +2538,546 @@ def _gen_enemy_sprites():
 # ===================================================================
 
 def _gen_boss_sprites():
-    # Boss assignments from config (currently empty, ready for future use)
     _cfg = _load_config()
     _boss_asgn = _cfg.get("boss_assignments", {})
+    _C = 48  # center of 96x96 sprite
 
-    # Sentinel (SHIELDED, blue/cyan)
+    # ── Sentinel (wave 5, SHIELDED, cyan) ── "Ancient Shield Nexus"
     s = _surf(96, 96)
     base = (80, 160, 255); dark = _shade(base, 0.3); accent = (150, 220, 255)
-    pts = []
+    bright = (220, 240, 255)
+    # Outer hexagonal frame
+    _op = [(48 + math.cos(math.radians(60*i-90))*40, 48 + math.sin(math.radians(60*i-90))*40) for i in range(6)]
+    _body(s, _op, _shade(base, 0.5), dark)
+    # Inner hexagonal core
+    _ip = [(48 + math.cos(math.radians(60*i-90))*24, 48 + math.sin(math.radians(60*i-90))*24) for i in range(6)]
+    _body(s, _ip, base, dark)
+    # Circuit lines from center to each vertex
     for i in range(6):
-        a = math.radians(60 * i - 90)
-        pts.append((48 + math.cos(a) * 36, 48 + math.sin(a) * 36))
-    _body(s, pts, base, dark)
-    pts2 = []
+        _a = math.radians(60*i - 90)
+        _x1, _y1 = 48 + math.cos(_a)*10, 48 + math.sin(_a)*10
+        _x2, _y2 = 48 + math.cos(_a)*38, 48 + math.sin(_a)*38
+        pygame.draw.line(s, accent, (int(_x1), int(_y1)), (int(_x2), int(_y2)), 1)
+        # Shield nodes on outer ring
+        _nx, _ny = 48 + math.cos(_a)*34, 48 + math.sin(_a)*34
+        pygame.draw.circle(s, bright, (int(_nx), int(_ny)), 4)
+        pygame.draw.circle(s, dark, (int(_nx), int(_ny)), 4, 1)
+    # Midpoint rune marks between vertices
     for i in range(6):
-        a = math.radians(60 * i - 90)
-        pts2.append((48 + math.cos(a) * 22, 48 + math.sin(a) * 22))
-    _body(s, pts2, _shade(base, 0.6), dark)
-    for i in range(6):
-        a = math.radians(60 * i - 90)
-        x1, y1 = 48 + math.cos(a) * 22, 48 + math.sin(a) * 22
-        x2, y2 = 48 + math.cos(a) * 36, 48 + math.sin(a) * 36
-        pygame.draw.line(s, accent, (int(x1), int(y1)), (int(x2), int(y2)), 1)
-    pygame.draw.circle(s, accent, (48, 48), 10)
-    pygame.draw.circle(s, (220, 240, 255), (48, 48), 5)
-    pygame.draw.circle(s, (255, 255, 255), (48, 48), 2)
-    pygame.draw.circle(s, accent, (48, 48), 42, 2)
-    if ("boss", "Sentinel") not in SPRITE_CACHE:
-        SPRITE_CACHE[("boss", "Sentinel")] = s
+        _a = math.radians(60*i - 60)
+        _rx, _ry = 48 + math.cos(_a)*30, 48 + math.sin(_a)*30
+        pygame.draw.line(s, accent, (int(_rx)-2, int(_ry)), (int(_rx)+2, int(_ry)), 1)
+        pygame.draw.line(s, accent, (int(_rx), int(_ry)-2), (int(_rx), int(_ry)+2), 1)
+    # Central eye
+    pygame.draw.circle(s, accent, (48, 48), 12)
+    pygame.draw.circle(s, bright, (48, 48), 8)
+    pygame.draw.circle(s, (255, 255, 255), (48, 48), 4)
+    pygame.draw.circle(s, dark, (48, 48), 12, 1)
+    # Outer containment ring
+    pygame.draw.circle(s, accent, (48, 48), 44, 2)
+    pygame.draw.circle(s, _shade(accent, 0.5), (48, 48), 42, 1)
+    SPRITE_CACHE[("boss", "Sentinel")] = s
 
-    # Ironclad (ARMORED, orange/brown)
+    # ── Ironclad (wave 10, ARMORED, orange) ── "Indestructible War Engine"
     s = _surf(96, 96)
     base = (200, 140, 50); dark = _shade(base, 0.3); accent = (255, 180, 80)
-    _body(s, [(20, 14), (76, 14), (82, 24), (82, 72), (76, 82), (20, 82), (14, 72), (14, 24)], base, dark)
-    for x in [24, 48, 72]:
-        _wing_stripe(s, (x, 14), (x, 82), accent, 2 if x == 48 else 1)
-    for y in [36, 60]:
-        _wing_stripe(s, (14, y), (82, y), accent, 1)
-    for cx, cy in [(20, 16), (74, 16), (20, 80), (74, 80)]:
-        pygame.draw.rect(s, accent, (cx-3, cy-3, 8, 8))
-        pygame.draw.rect(s, dark, (cx-3, cy-3, 8, 8), 1)
-    pygame.draw.rect(s, (255, 100, 60), (42, 12, 12, 8))
-    pygame.draw.rect(s, (255, 200, 100), (40, 40, 16, 16))
-    pygame.draw.rect(s, dark, (40, 40, 16, 16), 1)
-    pygame.draw.circle(s, (255, 240, 180), (48, 48), 4)
-    if ("boss", "Ironclad") not in SPRITE_CACHE:
-        SPRITE_CACHE[("boss", "Ironclad")] = s
+    plate = _shade(base, 0.7); rivet = (255, 220, 150)
+    # Heavy rectangular hull with beveled corners
+    _body(s, [(22, 10), (74, 10), (84, 20), (84, 76), (74, 86), (22, 86), (12, 76), (12, 20)], base, dark)
+    # Armor plate lines (horizontal bands)
+    for _y in [22, 34, 46, 58, 70]:
+        pygame.draw.line(s, dark, (14, _y), (82, _y), 1)
+    # Vertical support struts
+    for _x in [30, 48, 66]:
+        pygame.draw.line(s, plate, (_x, 12), (_x, 84), 2 if _x == 48 else 1)
+    # Cross-hatch armor texture (diagonal hatching)
+    for _i in range(8):
+        _y0 = 14 + _i * 10
+        pygame.draw.line(s, _shade(dark, 0.6), (14, _y0), (min(82, 14 + _i*10 + 16), min(84, _y0 + 16)), 1)
+    # 4 corner turret mounts
+    for _tx, _ty in [(16, 14), (76, 14), (16, 78), (76, 78)]:
+        pygame.draw.rect(s, accent, (_tx-4, _ty-4, 10, 10))
+        pygame.draw.rect(s, dark, (_tx-4, _ty-4, 10, 10), 1)
+        # Gun barrel
+        pygame.draw.line(s, rivet, (_tx+1, _ty-4), (_tx+1, _ty-9), 2)
+    # Rivet dots along seams
+    for _rx in [20, 32, 44, 56, 68, 76]:
+        for _ry in [12, 84]:
+            pygame.draw.circle(s, rivet, (_rx, _ry), 1)
+    # Central viewport
+    pygame.draw.rect(s, (255, 200, 100), (38, 38, 20, 20))
+    pygame.draw.rect(s, accent, (40, 40, 16, 16))
+    pygame.draw.rect(s, dark, (38, 38, 20, 20), 1)
+    pygame.draw.circle(s, (255, 240, 180), (48, 48), 5)
+    pygame.draw.circle(s, (255, 255, 255), (48, 48), 2)
+    # Exhaust ports at bottom
+    _engine_glow(s, 34, 86, (255, 120, 40), 3)
+    _engine_glow(s, 62, 86, (255, 120, 40), 3)
+    SPRITE_CACHE[("boss", "Ironclad")] = s
 
-    # Wraith Queen (UNARMORED, purple)
+    # ── Wraith Queen (wave 15, UNARMORED, purple) ── "Phantom Matriarch"
     s = _surf(96, 96)
     base = (140, 80, 220); dark = _shade(base, 0.3); accent = (200, 150, 255)
-    _body(s, [(48, 10), (70, 24), (78, 42), (74, 66), (60, 82), (36, 82),
-              (22, 66), (18, 42), (26, 24)], base, dark)
-    for i in range(5):
-        x = 28 + i * 10
-        _body(s, [(x, 18), (x+5, 6), (x+10, 18)], accent, dark)
-    for i in range(4):
-        x = 26 + i * 14
-        pygame.draw.line(s, accent, (x, 82), (x + 3, 94), 1)
-    pygame.draw.circle(s, accent, (40, 42), 5)
-    pygame.draw.circle(s, accent, (56, 42), 5)
-    pygame.draw.circle(s, (255, 200, 255), (40, 42), 3)
-    pygame.draw.circle(s, (255, 200, 255), (56, 42), 3)
-    pygame.draw.line(s, dark, (40, 58), (56, 58), 2)
-    if ("boss", "Wraith Queen") not in SPRITE_CACHE:
-        SPRITE_CACHE[("boss", "Wraith Queen")] = s
+    ghost = (180, 130, 255, 160)
+    # Flowing body with organic curves
+    _body(s, [(48, 12), (68, 22), (76, 38), (74, 56), (66, 72), (56, 84),
+              (40, 84), (30, 72), (22, 56), (20, 38), (28, 22)], base, dark)
+    # Inner lighter layer (translucent)
+    _body(s, [(48, 20), (62, 28), (68, 40), (66, 54), (58, 66),
+              (38, 66), (30, 54), (28, 40), (34, 28)], _shade(base, 0.8), dark)
+    # Crown spires (5 pointed crown)
+    for _i in range(5):
+        _cx = 30 + _i * 9
+        _body(s, [(_cx, 20), (_cx + 4, 4), (_cx + 8, 20)], accent, dark)
+        pygame.draw.circle(s, (255, 200, 255), (_cx + 4, 8), 2)
+    # Ghost wisps trailing below
+    for _i in range(5):
+        _wx = 30 + _i * 9
+        _wy = 80
+        for _j in range(3):
+            _al = max(60, 200 - _j * 60)
+            pygame.draw.line(s, _shade(accent, 0.4 + _j * 0.1), (_wx, _wy + _j*4), (_wx + (_i%2)*2 - 1, _wy + _j*4 + 4), 1)
+    # Glowing eyes with aura
+    for _ex in [40, 56]:
+        pygame.draw.circle(s, accent, (_ex, 40), 6)
+        pygame.draw.circle(s, (255, 200, 255), (_ex, 40), 4)
+        pygame.draw.circle(s, (255, 255, 255), (_ex, 40), 2)
+        # Eye trail (upward glow line)
+        pygame.draw.line(s, _shade(accent, 0.5), (_ex, 34), (_ex, 30), 1)
+    # Small orbiting orbs around crown
+    for _a_deg in [45, 135, 225, 315]:
+        _a = math.radians(_a_deg)
+        _ox = 48 + math.cos(_a) * 36
+        _oy = 44 + math.sin(_a) * 28
+        if 4 < _ox < 92 and 4 < _oy < 92:
+            pygame.draw.circle(s, accent, (int(_ox), int(_oy)), 3)
+            pygame.draw.circle(s, (255, 220, 255), (int(_ox), int(_oy)), 1)
+    # Mouth/jaw detail
+    pygame.draw.line(s, dark, (40, 54), (56, 54), 2)
+    pygame.draw.line(s, _shade(accent, 0.4), (42, 56), (54, 56), 1)
+    SPRITE_CACHE[("boss", "Wraith Queen")] = s
 
-    # Hive Mind (SWARM, green)
+    # ── Hive Mind (wave 20, SWARM, green) ── "Living Superorganism"
     s = _surf(96, 96)
     base = (80, 180, 60); dark = _shade(base, 0.3); accent = (150, 255, 100)
-    _body(s, [(48, 8), (70, 18), (82, 34), (84, 54), (74, 72), (58, 86),
-              (38, 86), (22, 72), (12, 54), (14, 34), (26, 18)], base, dark)
-    for hx, hy in [(36, 30), (60, 30), (30, 48), (48, 48), (66, 48), (36, 66), (60, 66)]:
-        pygame.draw.circle(s, _shade(base, 0.7), (hx, hy), 8)
-        pygame.draw.circle(s, dark, (hx, hy), 8, 1)
-    pygame.draw.circle(s, accent, (48, 48), 6)
-    pygame.draw.circle(s, (255, 255, 200), (48, 48), 3)
-    for a_deg in [0, 72, 144, 216, 288]:
-        a = math.radians(a_deg)
-        x1 = 48 + math.cos(a) * 34; y1 = 48 + math.sin(a) * 34
-        x2 = 48 + math.cos(a) * 44; y2 = 48 + math.sin(a) * 44
-        pygame.draw.line(s, accent, (int(x1), int(y1)), (int(x2), int(y2)), 2)
-    if ("boss", "Hive Mind") not in SPRITE_CACHE:
-        SPRITE_CACHE[("boss", "Hive Mind")] = s
+    membrane = _shade(base, 0.55)
+    # Outer organic membrane
+    _body(s, [(48, 6), (72, 14), (84, 30), (88, 50), (80, 68), (64, 82),
+              (48, 88), (32, 82), (16, 68), (8, 50), (12, 30), (24, 14)], membrane, dark)
+    # Inner body mass
+    _body(s, [(48, 12), (66, 20), (78, 34), (80, 52), (72, 66), (58, 78),
+              (38, 78), (24, 66), (16, 52), (18, 34), (30, 20)], base, dark)
+    # Cell nodes (7 with veins connecting them)
+    _cells = [(36, 28), (60, 28), (28, 46), (48, 46), (68, 46), (36, 64), (60, 64)]
+    # Pulsating veins connecting cells
+    for _i in range(len(_cells)):
+        for _j in range(_i+1, len(_cells)):
+            _dx = abs(_cells[_i][0] - _cells[_j][0])
+            _dy = abs(_cells[_i][1] - _cells[_j][1])
+            if _dx < 24 and _dy < 24:
+                pygame.draw.line(s, _shade(accent, 0.5), _cells[_i], _cells[_j], 2)
+    # Draw cell bodies
+    for _cx, _cy in _cells:
+        _cr = 7 if (_cx, _cy) == (48, 46) else 6
+        pygame.draw.circle(s, _shade(base, 0.8), (_cx, _cy), _cr)
+        pygame.draw.circle(s, dark, (_cx, _cy), _cr, 1)
+        pygame.draw.circle(s, accent, (_cx, _cy), _cr - 3)
+    # Central nucleus (brighter)
+    pygame.draw.circle(s, accent, (48, 46), 8)
+    pygame.draw.circle(s, (255, 255, 200), (48, 46), 4)
+    pygame.draw.circle(s, (255, 255, 255), (48, 46), 2)
+    # Spore sacs budding off edges
+    for _sx, _sy in [(10, 40), (86, 40), (20, 74), (76, 74), (48, 90)]:
+        if 2 < _sx < 94 and 2 < _sy < 94:
+            pygame.draw.circle(s, _shade(base, 0.6), (_sx, _sy), 4)
+            pygame.draw.circle(s, dark, (_sx, _sy), 4, 1)
+    # Tendril legs
+    for _a_deg in [0, 60, 120, 180, 240, 300]:
+        _a = math.radians(_a_deg)
+        _x1 = 48 + math.cos(_a) * 36; _y1 = 46 + math.sin(_a) * 34
+        _x2 = 48 + math.cos(_a) * 44; _y2 = 46 + math.sin(_a) * 42
+        pygame.draw.line(s, accent, (int(_x1), int(_y1)), (int(_x2), int(_y2)), 2)
+        pygame.draw.circle(s, accent, (int(_x2), int(_y2)), 2)
+    SPRITE_CACHE[("boss", "Hive Mind")] = s
 
-    # Overlord (cycles armor, magenta/gold)
+    # ── Overlord (wave 25, SHIELDED, magenta/gold) ── "Supreme Fleet Commander"
     s = _surf(96, 96)
     base = (200, 50, 200); dark = _shade(base, 0.3); accent = (255, 200, 80)
-    _body(s, [(48, 6), (72, 20), (84, 36), (82, 60), (70, 80), (48, 86),
-              (26, 80), (14, 60), (12, 36), (24, 20)], base, dark)
-    for i in range(7):
-        x = 20 + i * 9
-        pygame.draw.polygon(s, accent, [(x, 20), (x + 4, 4), (x + 8, 20)])
-        pygame.draw.polygon(s, dark, [(x, 20), (x + 4, 4), (x + 8, 20)], 1)
-    pygame.draw.circle(s, accent, (48, 48), 30, 2)
-    pygame.draw.circle(s, accent, (48, 48), 22, 1)
-    pygame.draw.circle(s, accent, (48, 48), 12)
-    pygame.draw.circle(s, (255, 255, 200), (48, 48), 7)
+    bright = (255, 240, 180)
+    # Command ship diamond body with wing extensions
+    _body(s, [(48, 6), (78, 28), (86, 48), (78, 68), (48, 90),
+              (18, 68), (10, 48), (18, 28)], base, dark)
+    # Wing extensions
+    _body(s, [(78, 34), (92, 28), (94, 48), (92, 68), (78, 62)], _shade(base, 0.7), dark)
+    _body(s, [(18, 34), (4, 28), (2, 48), (4, 68), (18, 62)], _shade(base, 0.7), dark)
+    # Golden crown ridge with 7 spires
+    for _i in range(7):
+        _x = 24 + _i * 8
+        pygame.draw.polygon(s, accent, [(_x, 18), (_x + 4, 2), (_x + 8, 18)])
+        pygame.draw.polygon(s, dark, [(_x, 18), (_x + 4, 2), (_x + 8, 18)], 1)
+        pygame.draw.circle(s, bright, (_x + 4, 6), 1)
+    # Triple concentric power rings
+    for _r, _w in [(34, 2), (26, 1), (18, 1)]:
+        pygame.draw.circle(s, accent, (48, 48), _r, _w)
+    # 3 satellite weapon pods on ring
+    for _a_deg in [90, 210, 330]:
+        _a = math.radians(_a_deg)
+        _wx = int(48 + math.cos(_a) * 28)
+        _wy = int(48 + math.sin(_a) * 28)
+        pygame.draw.rect(s, accent, (_wx-5, _wy-5, 10, 10))
+        pygame.draw.rect(s, dark, (_wx-5, _wy-5, 10, 10), 1)
+        pygame.draw.circle(s, bright, (_wx, _wy), 3)
+    # Central multi-layered core
+    pygame.draw.circle(s, accent, (48, 48), 14)
+    pygame.draw.circle(s, bright, (48, 48), 10)
+    pygame.draw.circle(s, (255, 255, 220), (48, 48), 6)
     pygame.draw.circle(s, (255, 255, 255), (48, 48), 3)
-    for a_deg in [90, 210, 330]:
-        a = math.radians(a_deg)
-        wx = 48 + math.cos(a) * 26
-        wy = 48 + math.sin(a) * 26
-        pygame.draw.rect(s, accent, (int(wx)-4, int(wy)-4, 8, 8))
-        pygame.draw.rect(s, dark, (int(wx)-4, int(wy)-4, 8, 8), 1)
-    if ("boss", "Overlord") not in SPRITE_CACHE:
-        SPRITE_CACHE[("boss", "Overlord")] = s
+    # Command bridge viewport
+    pygame.draw.rect(s, bright, (44, 30, 8, 4))
+    pygame.draw.rect(s, dark, (44, 30, 8, 4), 1)
+    SPRITE_CACHE[("boss", "Overlord")] = s
+
+    # ── Void Reaver (wave 30, UNARMORED, deep purple 100,50,200) ──
+    s = _surf(96, 96)
+    base = (100, 50, 200); dark = _shade(base, 0.2); accent = (160, 100, 255)
+    # Jagged angular predator - asymmetric star
+    _body(s, [(48, 4), (62, 20), (90, 18), (72, 40), (82, 68),
+              (56, 60), (48, 88), (40, 60), (14, 68), (24, 40),
+              (6, 18), (34, 20)], base, dark)
+    # Inner darker void core
+    pygame.draw.circle(s, (15, 5, 30), (48, 42), 16)
+    pygame.draw.circle(s, (30, 10, 60), (48, 42), 12)
+    # Bright rim around void
+    pygame.draw.circle(s, accent, (48, 42), 16, 2)
+    # Distortion lines from void
+    for _i in range(8):
+        _a = math.radians(45 * _i)
+        _x1 = 48 + math.cos(_a) * 14; _y1 = 42 + math.sin(_a) * 14
+        _x2 = 48 + math.cos(_a) * 28; _y2 = 42 + math.sin(_a) * 28
+        pygame.draw.line(s, _shade(accent, 0.5), (int(_x1), int(_y1)), (int(_x2), int(_y2)), 1)
+    # Blade tips glow
+    for _bx, _by in [(90, 18), (82, 68), (48, 88), (14, 68), (6, 18)]:
+        pygame.draw.circle(s, accent, (_bx, _by), 3)
+        pygame.draw.circle(s, (200, 150, 255), (_bx, _by), 1)
+    SPRITE_CACHE[("boss", "Void Reaver")] = s
+
+    # ── Storm Titan (wave 35, SHIELDED, electric blue 50,200,255) ──
+    s = _surf(96, 96)
+    base = (50, 200, 255); dark = _shade(base, 0.3); accent = (150, 230, 255)
+    # Cloud-like body
+    _body(s, [(48, 8), (70, 16), (82, 28), (86, 46), (80, 64),
+              (68, 78), (48, 84), (28, 78), (16, 64), (10, 46),
+              (14, 28), (26, 16)], base, dark)
+    # Bumpy cloud texture (lighter circles)
+    for _cx, _cy, _cr in [(34, 20, 10), (62, 20, 10), (76, 40, 8),
+                           (20, 40, 8), (34, 70, 8), (62, 70, 8)]:
+        pygame.draw.circle(s, _shade(base, 0.8), (_cx, _cy), _cr)
+        pygame.draw.circle(s, dark, (_cx, _cy), _cr, 1)
+    # Lightning bolt shapes (3 bolts)
+    _bolt_col = (200, 240, 255)
+    pygame.draw.lines(s, _bolt_col, False, [(30, 24), (36, 36), (28, 38), (38, 52)], 2)
+    pygame.draw.lines(s, _bolt_col, False, [(66, 24), (60, 36), (68, 38), (58, 52)], 2)
+    pygame.draw.lines(s, _bolt_col, False, [(48, 56), (52, 64), (46, 66), (50, 76)], 2)
+    # Eye of storm (calm center)
+    pygame.draw.circle(s, (20, 60, 100), (48, 44), 12)
+    pygame.draw.circle(s, accent, (48, 44), 8)
+    pygame.draw.circle(s, (255, 255, 255), (48, 44), 4)
+    pygame.draw.circle(s, dark, (48, 44), 12, 1)
+    # Jagged electric crown
+    for _i in range(6):
+        _cx = 26 + _i * 9
+        pygame.draw.polygon(s, _bolt_col, [(_cx, 14), (_cx+3, 2), (_cx+4, 10), (_cx+7, 4), (_cx+9, 14)])
+    SPRITE_CACHE[("boss", "Storm Titan")] = s
+
+    # ── Plague Mother (wave 40, SWARM, toxic green 120,200,50) ──
+    s = _surf(96, 96)
+    base = (120, 200, 50); dark = _shade(base, 0.3); accent = (180, 255, 80)
+    pus = (160, 220, 60)
+    # Bulbous organic sac body
+    _body(s, [(48, 10), (66, 16), (80, 28), (86, 46), (82, 64),
+              (70, 78), (48, 86), (26, 78), (14, 64), (10, 46),
+              (16, 28), (30, 16)], base, dark)
+    # Pustule details (different shading)
+    for _psx, _psy, _psr in [(34, 30, 6), (62, 30, 5), (72, 50, 7),
+                              (24, 50, 6), (40, 68, 5), (56, 68, 6)]:
+        pygame.draw.circle(s, pus, (_psx, _psy), _psr)
+        pygame.draw.circle(s, _shade(pus, 0.6), (_psx, _psy), _psr, 1)
+        pygame.draw.circle(s, accent, (_psx, _psy), max(1, _psr - 3))
+    # Infection veins spreading outward
+    for _a_deg in [30, 90, 150, 210, 270, 330]:
+        _a = math.radians(_a_deg)
+        _x0 = 48 + math.cos(_a) * 12; _y0 = 48 + math.sin(_a) * 12
+        _x1 = 48 + math.cos(_a) * 32; _y1 = 48 + math.sin(_a) * 32
+        pygame.draw.line(s, _shade(accent, 0.6), (int(_x0), int(_y0)), (int(_x1), int(_y1)), 2)
+    # Spawning pods budding off
+    for _bx, _by in [(88, 46), (8, 46), (48, 88), (78, 72), (18, 72)]:
+        if 2 < _bx < 94 and 2 < _by < 94:
+            pygame.draw.circle(s, _shade(base, 0.7), (_bx, _by), 5)
+            pygame.draw.circle(s, dark, (_bx, _by), 5, 1)
+            pygame.draw.circle(s, accent, (_bx, _by), 2)
+    # Toxic drip tendrils
+    for _dx in [36, 48, 60]:
+        pygame.draw.line(s, _shade(accent, 0.4), (_dx, 84), (_dx, 94), 2)
+        pygame.draw.circle(s, accent, (_dx, 94), 2)
+    # Central maw
+    pygame.draw.circle(s, dark, (48, 48), 10)
+    pygame.draw.circle(s, accent, (48, 48), 6)
+    pygame.draw.circle(s, (255, 255, 200), (48, 48), 3)
+    SPRITE_CACHE[("boss", "Plague Mother")] = s
+
+    # ── Siege Breaker (wave 45, ARMORED, military gold 200,180,100) ──
+    s = _surf(96, 96)
+    base = (200, 180, 100); dark = _shade(base, 0.3); accent = (240, 220, 140)
+    steel = (160, 150, 100)
+    # Heavy fortress body
+    _body(s, [(20, 12), (76, 12), (86, 22), (86, 78), (76, 88), (20, 88), (10, 78), (10, 22)], base, dark)
+    # Armor plate layers
+    for _y in [24, 36, 60, 72]:
+        pygame.draw.line(s, dark, (12, _y), (84, _y), 1)
+    # Siege cannon barrel (top center)
+    pygame.draw.rect(s, steel, (40, 2, 16, 20))
+    pygame.draw.rect(s, dark, (40, 2, 16, 20), 1)
+    pygame.draw.rect(s, accent, (42, 2, 12, 6))
+    pygame.draw.rect(s, (255, 200, 100), (44, 0, 8, 4))
+    # Reinforced bolt marks
+    for _rx in [18, 30, 42, 54, 66, 78]:
+        for _ry in [14, 86]:
+            pygame.draw.circle(s, accent, (_rx, _ry), 2)
+            pygame.draw.circle(s, dark, (_rx, _ry), 2, 1)
+    # Side tracks (treads)
+    for _y in range(16, 84, 6):
+        pygame.draw.rect(s, steel, (10, _y, 8, 4))
+        pygame.draw.rect(s, dark, (10, _y, 8, 4), 1)
+        pygame.draw.rect(s, steel, (78, _y, 8, 4))
+        pygame.draw.rect(s, dark, (78, _y, 8, 4), 1)
+    # Smoke stacks
+    for _sx in [26, 70]:
+        pygame.draw.rect(s, steel, (_sx-2, 12, 6, 10))
+        pygame.draw.rect(s, dark, (_sx-2, 12, 6, 10), 1)
+        pygame.draw.circle(s, (180, 170, 140), (_sx+1, 10), 3)
+    # Central viewport
+    pygame.draw.rect(s, accent, (38, 42, 20, 16))
+    pygame.draw.rect(s, dark, (38, 42, 20, 16), 1)
+    pygame.draw.circle(s, (255, 240, 180), (48, 50), 5)
+    pygame.draw.circle(s, (255, 255, 255), (48, 50), 2)
+    SPRITE_CACHE[("boss", "Siege Breaker")] = s
+
+    # ── Dark Archon (wave 50, SHIELDED, psionic purple 200,100,255) ──
+    s = _surf(96, 96)
+    base = (200, 100, 255); dark = _shade(base, 0.25); accent = (230, 170, 255)
+    psi = (255, 200, 255)
+    # Humanoid upper silhouette
+    _body(s, [(48, 16), (58, 22), (66, 32), (70, 48), (64, 64),
+              (56, 76), (40, 76), (32, 64), (26, 48), (30, 32), (38, 22)], base, dark)
+    # Shoulders
+    _body(s, [(66, 34), (82, 28), (86, 40), (78, 48), (66, 44)], _shade(base, 0.7), dark)
+    _body(s, [(30, 34), (14, 28), (10, 40), (18, 48), (30, 44)], _shade(base, 0.7), dark)
+    # Psionic crown halo
+    pygame.draw.circle(s, accent, (48, 14), 14, 1)
+    for _a_deg in range(0, 360, 45):
+        _a = math.radians(_a_deg)
+        _hx = int(48 + math.cos(_a) * 14)
+        _hy = int(14 + math.sin(_a) * 10)
+        if 2 < _hx < 94 and 2 < _hy < 94:
+            pygame.draw.circle(s, psi, (_hx, _hy), 2)
+    # Energy wings
+    for _side in [-1, 1]:
+        _wx = 48 + _side * 34
+        for _i in range(4):
+            _wy = 30 + _i * 8
+            _len = 10 - _i * 2
+            pygame.draw.line(s, _shade(accent, 0.4 + _i * 0.1),
+                (int(_wx), _wy), (int(_wx + _side * _len), _wy - 4), 1)
+    # Rune circle at body center
+    pygame.draw.circle(s, accent, (48, 48), 16, 1)
+    for _a_deg in range(0, 360, 30):
+        _a = math.radians(_a_deg)
+        _rx = int(48 + math.cos(_a) * 16)
+        _ry = int(48 + math.sin(_a) * 16)
+        _px(s, _rx, _ry, psi)
+    # Central eye
+    pygame.draw.circle(s, accent, (48, 42), 8)
+    pygame.draw.circle(s, psi, (48, 42), 5)
+    pygame.draw.circle(s, (255, 255, 255), (48, 42), 2)
+    SPRITE_CACHE[("boss", "Dark Archon")] = s
+
+    # ── Crimson Warden (wave 55, ARMORED, blood red 255,60,60) ──
+    s = _surf(96, 96)
+    base = (255, 60, 60); dark = _shade(base, 0.3); accent = (255, 140, 100)
+    steel = (200, 80, 80)
+    # Tower shield body
+    _body(s, [(20, 8), (76, 8), (84, 18), (84, 74), (76, 86),
+              (20, 86), (12, 74), (12, 18)], base, dark)
+    # Shield face - inner plate
+    _body(s, [(26, 14), (70, 14), (76, 22), (76, 72), (70, 80),
+              (26, 80), (20, 72), (20, 22)], steel, dark)
+    # Crossed blade emblem
+    pygame.draw.line(s, accent, (32, 28), (64, 66), 3)
+    pygame.draw.line(s, accent, (64, 28), (32, 66), 3)
+    pygame.draw.circle(s, accent, (48, 47), 8, 2)
+    # Spiked pauldrons on sides
+    for _side, _sx in [(-1, 8), (1, 84)]:
+        for _i in range(3):
+            _sy = 24 + _i * 18
+            pygame.draw.polygon(s, accent, [(_sx, _sy), (_sx + _side * 6, _sy + 6), (_sx, _sy + 12)])
+    # Fortification battlements on top
+    for _bx in range(22, 76, 10):
+        pygame.draw.rect(s, accent, (_bx, 6, 6, 8))
+        pygame.draw.rect(s, dark, (_bx, 6, 6, 8), 1)
+    # Central core
+    pygame.draw.circle(s, (255, 200, 150), (48, 47), 5)
+    pygame.draw.circle(s, (255, 255, 200), (48, 47), 2)
+    SPRITE_CACHE[("boss", "Crimson Warden")] = s
+
+    # ── Null Wyrm (wave 60, UNARMORED, void dark 40,40,80) ──
+    s = _surf(96, 96)
+    base = (40, 40, 80); dark = _shade(base, 0.3); accent = (80, 80, 160)
+    spine = (120, 120, 200)
+    # Serpentine S-curve body (multiple segments)
+    _segments = [(48, 10), (60, 20), (66, 34), (60, 48),
+                 (48, 56), (36, 64), (30, 78), (36, 88)]
+    for _i in range(len(_segments) - 1):
+        _x0, _y0 = _segments[_i]; _x1, _y1 = _segments[_i + 1]
+        _r = 12 - _i  # taper from head to tail
+        pygame.draw.circle(s, base, (_x0, _y0), _r)
+        pygame.draw.circle(s, dark, (_x0, _y0), _r, 1)
+        pygame.draw.line(s, dark, (_x0, _y0), (_x1, _y1), max(2, _r))
+    # Last segment (tail)
+    pygame.draw.circle(s, _shade(base, 0.6), (36, 88), 5)
+    # Spine glow dots
+    for _sx, _sy in _segments:
+        pygame.draw.circle(s, spine, (_sx, _sy), 2)
+    # Head detail - open maw with teeth
+    pygame.draw.circle(s, base, (48, 10), 14)
+    pygame.draw.circle(s, dark, (48, 10), 14, 1)
+    # Maw opening
+    pygame.draw.circle(s, (20, 20, 40), (48, 12), 8)
+    # Teeth
+    for _tx in [42, 46, 50, 54]:
+        pygame.draw.line(s, spine, (_tx, 6), (_tx, 10), 1)
+        pygame.draw.line(s, spine, (_tx, 14), (_tx, 18), 1)
+    # Eyes
+    pygame.draw.circle(s, accent, (40, 8), 3)
+    pygame.draw.circle(s, (180, 180, 255), (40, 8), 1)
+    pygame.draw.circle(s, accent, (56, 8), 3)
+    pygame.draw.circle(s, (180, 180, 255), (56, 8), 1)
+    # Dim aura along body
+    for _sx, _sy in _segments[1:-1]:
+        pygame.draw.circle(s, _shade(accent, 0.3), (_sx, _sy), 6, 1)
+    SPRITE_CACHE[("boss", "Null Wyrm")] = s
+
+    # ── Omega Construct (wave 65, SHIELDED, white-pink 255,200,255) ──
+    s = _surf(96, 96)
+    base = (255, 200, 255); dark = _shade(base, 0.3); accent = (255, 230, 255)
+    tech = (200, 160, 220)
+    # Perfect dodecagon body
+    _dp = [(48 + math.cos(math.radians(30*i-90))*38, 48 + math.sin(math.radians(30*i-90))*38) for i in range(12)]
+    _body(s, _dp, _shade(base, 0.5), dark)
+    # Inner star pattern
+    for i in range(6):
+        _a1 = math.radians(60*i - 90)
+        _a2 = math.radians(60*(i+2) - 90)
+        _x1, _y1 = 48 + math.cos(_a1)*30, 48 + math.sin(_a1)*30
+        _x2, _y2 = 48 + math.cos(_a2)*30, 48 + math.sin(_a2)*30
+        pygame.draw.line(s, tech, (int(_x1), int(_y1)), (int(_x2), int(_y2)), 1)
+    # Circuit board lines
+    for i in range(12):
+        _a = math.radians(30*i - 90)
+        _x1 = 48 + math.cos(_a)*14; _y1 = 48 + math.sin(_a)*14
+        _x2 = 48 + math.cos(_a)*36; _y2 = 48 + math.sin(_a)*36
+        pygame.draw.line(s, _shade(tech, 0.6), (int(_x1), int(_y1)), (int(_x2), int(_y2)), 1)
+    # Weapon arrays at cardinal points
+    for _a_deg in [0, 90, 180, 270]:
+        _a = math.radians(_a_deg)
+        _wx = int(48 + math.cos(_a) * 32)
+        _wy = int(48 + math.sin(_a) * 32)
+        pygame.draw.rect(s, accent, (_wx-4, _wy-4, 8, 8))
+        pygame.draw.rect(s, dark, (_wx-4, _wy-4, 8, 8), 1)
+        pygame.draw.circle(s, (255, 255, 255), (_wx, _wy), 2)
+    # Central processor core
+    pygame.draw.circle(s, base, (48, 48), 14)
+    pygame.draw.circle(s, accent, (48, 48), 10)
+    pygame.draw.circle(s, (255, 255, 255), (48, 48), 6)
+    pygame.draw.circle(s, (255, 255, 255), (48, 48), 3)
+    pygame.draw.circle(s, dark, (48, 48), 14, 1)
+    SPRITE_CACHE[("boss", "Omega Construct")] = s
+
+    # ── Entropy Lord (wave 70, SWARM, chaos teal 150,255,200) ──
+    s = _surf(96, 96)
+    base = (150, 255, 200); dark = _shade(base, 0.25); accent = (200, 255, 230)
+    chaos = (100, 220, 180)
+    # Fractal-inspired triangle shape
+    _body(s, [(48, 6), (86, 78), (10, 78)], base, dark)
+    # Inner inverted triangle
+    _body(s, [(48, 52), (30, 22), (66, 22)], _shade(base, 0.6), dark)
+    # Recursive sub-triangles
+    _body(s, [(48, 12), (58, 30), (38, 30)], chaos, dark)
+    _body(s, [(30, 56), (48, 56), (38, 72)], chaos, dark)
+    _body(s, [(66, 56), (58, 72), (48, 56)], chaos, dark)
+    # Chaotic swirl pattern lines
+    for _i in range(5):
+        _a = _i * 72
+        _r = 18 + _i * 3
+        _x0 = 48 + math.cos(math.radians(_a)) * _r
+        _y0 = 48 + math.sin(math.radians(_a)) * _r
+        _x1 = 48 + math.cos(math.radians(_a + 40)) * (_r + 4)
+        _y1 = 48 + math.sin(math.radians(_a + 40)) * (_r + 4)
+        pygame.draw.line(s, _shade(accent, 0.5), (int(_x0), int(_y0)), (int(_x1), int(_y1)), 1)
+    # Multiple unstable cores
+    for _cx, _cy in [(48, 24), (34, 60), (62, 60)]:
+        pygame.draw.circle(s, accent, (_cx, _cy), 6)
+        pygame.draw.circle(s, (255, 255, 255), (_cx, _cy), 3)
+        pygame.draw.circle(s, dark, (_cx, _cy), 6, 1)
+    # Central larger core
+    pygame.draw.circle(s, accent, (48, 44), 8)
+    pygame.draw.circle(s, (255, 255, 255), (48, 44), 4)
+    # Cracking edges
+    for _ex, _ey, _dx, _dy in [(86, 78, 4, -6), (10, 78, -4, -6), (48, 6, 3, 6), (48, 6, -3, 6)]:
+        pygame.draw.line(s, dark, (_ex, _ey), (_ex + _dx, _ey + _dy), 1)
+    SPRITE_CACHE[("boss", "Entropy Lord")] = s
+
+    # ── Primordial (wave 75, SHIELDED, ancient gold 255,255,200) ──
+    s = _surf(96, 96)
+    base = (255, 255, 200); dark = _shade(base, 0.3); accent = (255, 240, 150)
+    ancient = (200, 190, 140)
+    # Large irregular concentric rings (stone-like)
+    _body(s, [(48 + math.cos(math.radians(30*i-90 + (i%2)*8))*(40 - (i%3)*2),
+               48 + math.sin(math.radians(30*i-90 + (i%2)*8))*(40 - (i%3)*2)) for i in range(12)], base, dark)
+    _body(s, [(48 + math.cos(math.radians(30*i-90 - (i%2)*6))*(28 - (i%2)*2),
+               48 + math.sin(math.radians(30*i-90 - (i%2)*6))*(28 - (i%2)*2)) for i in range(12)], _shade(base, 0.8), dark)
+    # Weathered crack lines
+    pygame.draw.line(s, dark, (20, 30), (36, 48), 1)
+    pygame.draw.line(s, dark, (76, 30), (60, 48), 1)
+    pygame.draw.line(s, dark, (48, 80), (48, 60), 1)
+    pygame.draw.line(s, dark, (28, 68), (40, 56), 1)
+    pygame.draw.line(s, dark, (68, 68), (56, 56), 1)
+    # Rune carvings (angular marks on body)
+    for _a_deg in range(0, 360, 60):
+        _a = math.radians(_a_deg)
+        _rx = int(48 + math.cos(_a) * 22)
+        _ry = int(48 + math.sin(_a) * 22)
+        pygame.draw.line(s, ancient, (_rx-3, _ry), (_rx+3, _ry), 1)
+        pygame.draw.line(s, ancient, (_rx, _ry-3), (_rx, _ry+3), 1)
+        pygame.draw.line(s, ancient, (_rx-2, _ry-2), (_rx+2, _ry+2), 1)
+    # 4 elemental nodes at cardinal points (each a different color)
+    _elem_colors = [(100, 200, 255), (255, 100, 0), (50, 255, 100), (255, 255, 100)]
+    for _i, (_nc, _a_deg) in enumerate(zip(_elem_colors, [0, 90, 180, 270])):
+        _a = math.radians(_a_deg)
+        _nx = int(48 + math.cos(_a) * 34)
+        _ny = int(48 + math.sin(_a) * 34)
+        pygame.draw.circle(s, _nc, (_nx, _ny), 5)
+        pygame.draw.circle(s, _add(_nc, 60), (_nx, _ny), 3)
+        pygame.draw.circle(s, dark, (_nx, _ny), 5, 1)
+    # Central ancient eye (layered glow)
+    pygame.draw.circle(s, ancient, (48, 48), 14)
+    pygame.draw.circle(s, accent, (48, 48), 10)
+    pygame.draw.circle(s, base, (48, 48), 7)
+    pygame.draw.circle(s, (255, 255, 255), (48, 48), 4)
+    pygame.draw.circle(s, (255, 255, 255), (48, 48), 2)
+    pygame.draw.circle(s, dark, (48, 48), 14, 1)
+    # Outer containment ring
+    pygame.draw.circle(s, ancient, (48, 48), 44, 2)
+    SPRITE_CACHE[("boss", "Primordial")] = s
 
 
 # ===================================================================
@@ -2445,6 +3111,43 @@ def _gen_copilot_sprites():
     pygame.draw.circle(s, accent, (14, 12), 3); pygame.draw.circle(s, (255, 200, 100), (14, 12), 1)
     pygame.draw.line(s, accent, (20, 12), (23, 12), 2)
     SPRITE_CACHE[("copilot", "Kael")] = s
+
+    # Nova — Solar Flare: fiery orb with plasma tendrils
+    s = _surf(24, 24); base = (255, 180, 50); dark = _shade(base, 0.5); core = (255, 255, 180)
+    pygame.draw.circle(s, dark, (12, 12), 10)
+    pygame.draw.circle(s, base, (12, 12), 7)
+    pygame.draw.circle(s, core, (12, 12), 3)
+    # Plasma tendrils radiating outward
+    for angle_deg in range(0, 360, 60):
+        _a = math.radians(angle_deg)
+        _ex, _ey = 12 + math.cos(_a) * 11, 12 + math.sin(_a) * 11
+        pygame.draw.line(s, (255, 120, 30), (12 + math.cos(_a) * 7, 12 + math.sin(_a) * 7), (int(_ex), int(_ey)), 1)
+    SPRITE_CACHE[("copilot", "Nova")] = s
+
+    # Zara — Time Fracture: hourglass shape with temporal shimmer
+    s = _surf(24, 24); base = (160, 100, 255); dark = _shade(base, 0.4); accent = (200, 160, 255)
+    # Hourglass body
+    _body(s, [(6, 4), (18, 4), (14, 12), (18, 20), (6, 20), (10, 12)], base, dark)
+    # Center glow
+    pygame.draw.circle(s, accent, (12, 12), 3)
+    pygame.draw.circle(s, (240, 220, 255), (12, 12), 1)
+    # Temporal rings
+    pygame.draw.ellipse(s, accent, (4, 2, 16, 6), 1)
+    pygame.draw.ellipse(s, accent, (4, 16, 16, 6), 1)
+    SPRITE_CACHE[("copilot", "Zara")] = s
+
+    # Rex — Lucky Magnet: chunky magnet drone with horseshoe shape
+    s = _surf(24, 24); base = (50, 220, 180); dark = _shade(base, 0.4); accent = (100, 255, 220)
+    # Magnet horseshoe body
+    pygame.draw.arc(s, base, pygame.Rect(4, 6, 16, 16), math.radians(0), math.radians(180), 3)
+    # Left pole
+    pygame.draw.rect(s, (255, 80, 80), (4, 12, 4, 8))
+    # Right pole
+    pygame.draw.rect(s, (80, 80, 255), (16, 12, 4, 8))
+    # Center diamond (luck charm)
+    pygame.draw.polygon(s, accent, [(12, 4), (15, 8), (12, 12), (9, 8)])
+    pygame.draw.polygon(s, (200, 255, 240), [(12, 5), (14, 8), (12, 11), (10, 8)])
+    SPRITE_CACHE[("copilot", "Rex")] = s
 
 
 # ===================================================================

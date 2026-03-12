@@ -1125,6 +1125,117 @@ RESEARCH_EFFECTS = {
     "The Final Theorem": {
         "weapon_perk": {"all_research_permanently_active": True},
     },
+
+    # =============================================
+    # SUPER HULL RESEARCH CHAIN EFFECTS
+    # =============================================
+
+    # --- SIEGE TITAN chain ---
+    "Hull Reinforcement Fundamentals": {
+        "max_health": 1,
+    },
+    "Gravitonic Field Theory": {
+        "weapon_perk": {"damage_reduction": 0.03},
+    },
+    "Mass Singularity Engine": {
+        "pickup_range": 0.30,
+    },
+    "Titan Protocols": {
+        "weapon_perk": {"super_hull_unlock": "Titan"},
+    },
+
+    # --- WAR JUGGERNAUT chain ---
+    "Impact Dynamics": {
+        "weapon_perk": {"collision_dmg": 0.10},
+    },
+    "Kinetic Amplification Matrix": {
+        "weapon_perk": {"ram_dmg": 0.15},
+    },
+    "Shockwave Resonator": {
+        "weapon_perk": {"ram_shockwave": True, "ram_shockwave_radius": 30, "ram_shockwave_dmg": 1},
+    },
+    "Juggernaut Protocols": {
+        "weapon_perk": {"super_hull_unlock": "Juggernaut"},
+    },
+
+    # --- SWARM ADMIRAL chain ---
+    "Drone Firmware Alpha": {
+        "weapon_perk": {"drone_fire_rate": 0.10},
+    },
+    "Neural Swarm Link": {
+        "weapon_perk": {"drone_shared_targeting": True},
+    },
+    "Hive Detonation Protocol": {
+        "weapon_perk": {"drone_death_explode": True, "drone_death_explode_dmg": 5},
+    },
+    "Swarm Protocols": {
+        "weapon_perk": {"super_hull_unlock": "Drone Commander"},
+    },
+
+    # --- INFERNAL HARBINGER chain ---
+    "Thermal Containment Basics": {
+        "weapon_perk": {"burn_aura_dmg": 0.10},
+    },
+    "Plasma Ignition System": {
+        "weapon_perk": {"burn_duration": 0.20},
+    },
+    "Inferno Catalyst": {
+        "weapon_perk": {"burn_spread": True, "burn_spread_radius": 50},
+    },
+    "Harbinger Protocols": {
+        "weapon_perk": {"super_hull_unlock": "Harbinger"},
+    },
+
+    # --- VOID WRAITH chain ---
+    "Phase Frequency Analysis": {
+        "weapon_perk": {"phase_duration": 0.5},
+    },
+    "Dimensional Echo Theory": {
+        "weapon_perk": {"dash_afterimage": True, "dash_afterimage_dmg": 2},
+    },
+    "Void Projection Engine": {
+        "weapon_perk": {"phase_exit_burst": True},
+    },
+    "Wraith Protocols": {
+        "weapon_perk": {"super_hull_unlock": "Wraith"},
+    },
+
+    # --- GUIDED LASER ARRAY chain ---
+    "Beam Focus Optics": {
+        "weapon_perk": {"energy_accuracy": 0.05},
+    },
+    "Target Lock Algorithms": {
+        "weapon_perk": {"tracked_target_dmg": 0.08},
+    },
+    "Guided Beam Prototype": {
+        "weapon_perk": {"guided_laser_unlocked": True},
+    },
+
+    # --- Deployable Device Research Effects ---
+    "Warhead Guidance Systems": {
+        "weapon_perk": {"explosive_accuracy": 0.08},
+    },
+    "Missile Battery Blueprint": {
+        "weapon_perk": {"missile_battery_unlocked": True},
+    },
+    "Arc Conductor Theory": {
+        "weapon_perk": {"energy_chain_range": 0.08},
+    },
+    "Tesla Pylon Blueprint": {
+        "weapon_perk": {"tesla_pylon_unlocked": True},
+    },
+    "Defensive Drone Protocols": {
+        "weapon_perk": {"shield_recharge_rate": 0.05},
+    },
+    "Shield Drone Blueprint": {
+        "weapon_perk": {"shield_drone_unlocked": True},
+    },
+    "Thermal Projector Design": {
+        "weapon_perk": {"burn_damage": 0.08},
+    },
+    "Flame Sentry Blueprint": {
+        "weapon_perk": {"flame_sentry_unlocked": True},
+    },
 }
 
 

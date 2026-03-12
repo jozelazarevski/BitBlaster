@@ -14,7 +14,9 @@ This document describes every gameplay system in Bit Blaster 2.0. Any code chang
 6. [Armory System](#armory-system)
 7. [Shop System](#shop-system)
 8. [Workshop & Crafting](#workshop--crafting)
-9. [Combat Mechanics](#combat-mechanics)
+9. [Deployable Devices](#deployable-devices)
+10. [Mercenary Squads](#mercenary-squads)
+11. [Combat Mechanics](#combat-mechanics)
 10. [Boss Progression](#boss-progression)
 11. [Chassis & Copilots](#chassis--copilots)
 12. [Wave & Objective System](#wave--objective-system)
@@ -33,9 +35,15 @@ This document describes every gameplay system in Bit Blaster 2.0. Any code chang
 25. [Destructible Drones](#destructible-drones)
 26. [Ship Glow](#ship-glow)
 27. [Guide Screen](#guide-screen)
-28. [Pirate Marauder Encounters](#pirate-marauder-encounters)
-29. [Test Arena](#test-arena)
-30. [Sprite Assignment Editor](#sprite-assignment-editor)
+28. [Combat Codex](#combat-codex)
+29. [Pirate Marauder Encounters](#pirate-marauder-encounters)
+30. [Test Arena](#test-arena)
+31. [Sprite Assignment Editor](#sprite-assignment-editor)
+32. [Game Theory Systems](#31-game-theory-systems)
+33. [Enemy Seeking Missiles](#enemy-seeking-missiles)
+34. [Enemy Laser Beams](#enemy-laser-beams)
+35. [Enemy Weapon Descriptions](#enemy-weapon-descriptions)
+36. [3-Layer Enemy AI System](#3-layer-enemy-ai-system)
 
 ---
 
@@ -72,6 +80,10 @@ Resolution: 1280x720 at 60 FPS. Internal: 1920x1080 with smoothscale.
 | **Scraps** | Kills, asteroids, explore events | Research Lab (all items) | Permanent |
 | **Data Cores** | Boss kills, every 3rd wave, data caches, Core Extractor equipment | Research Lab (all items) | Permanent |
 | **Celestial Materials** | Asteroids (30%), elites (50%), bosses (2-4), Material Scanner equipment | Research Lab (T3-T4 items), Workshop (crafting) | Permanent |
+
+### Salvage Drops (Scrap Conversion)
+
+Salvage drops are diamond-shaped pickups in 9 tiers (`SALVAGE_TYPES` in settings.py). Each tier has a distinct name (e.g. "Circuit Board", "Capacitor Bank", "Memory Crystal") but all convert to scraps on pickup. The floating text now clearly shows the conversion: `"{NAME} +{value} SCRAPS"` (medium font size, `_dmg:5`). This replaces the old `"+{value} {name}"` text that did not communicate the scrap conversion.
 
 ### Celestial Materials (5 types)
 
@@ -584,6 +596,128 @@ Blueprint unlock mapping: `settings.py` -- `BLUEPRINT_UNLOCKS` dict
 
 ---
 
+## Deployable Devices
+
+### Overview
+
+4 deployable combat/support devices that auto-fight alongside the player. Each requires a 2-step Research chain (T2 stat bonus + T3 blueprint unlock) then Workshop crafting. Deployed with [E] key at the player's current position.
+
+### Device List
+
+| Device | Type | Damage Type | Behavior | Duration | Range |
+|--------|------|-------------|----------|----------|-------|
+| Missile Battery | Combat | EXPLOSIVE | Fires slow homing missiles with 60px AoE, 1 per 90 frames | 6s (12s evolved) | 350px |
+| Tesla Pylon | Combat | ENERGY | Chain lightning hits 3 enemies (5 evolved) every 45 frames | 5s (10s evolved) | 250px |
+| Shield Drone | Support | — | Orbits player, intercepts enemy bullets within 35px | 8s (16s evolved) | Orbits at 50px |
+| Flame Sentry | Combat | ELEMENTAL | Creates fire pools at nearest enemy position every 60 frames | 5s (10s evolved) | 200px |
+
+### Research Chains (research_lab.py)
+
+Each device has 2 research items:
+
+- **Missile Battery**: Warhead Guidance Systems (EXPLOSIVE T2, 350 scrap, 3 cores) -> Missile Battery Blueprint (EXPLOSIVE T3, 800 scrap, 5 cores, 2 Neutronium)
+- **Tesla Pylon**: Arc Conductor Theory (ENERGY T2, 350 scrap, 3 cores) -> Tesla Pylon Blueprint (ENERGY T3, 800 scrap, 5 cores, 2 Plasma Shard)
+- **Shield Drone**: Defensive Drone Protocols (DEFENSE T2, 350 scrap, 3 cores) -> Shield Drone Blueprint (DEFENSE T3, 800 scrap, 5 cores, 2 Cryo Core)
+- **Flame Sentry**: Thermal Projector Design (ELEMENTAL T2, 350 scrap, 3 cores) -> Flame Sentry Blueprint (ELEMENTAL T3, 800 scrap, 5 cores, 2 Solar Ember)
+
+### Workshop Recipes (settings.py WORKSHOP_RECIPES)
+
+| Device | Materials | Prereq Research |
+|--------|-----------|----------------|
+| Missile Battery | 4 Neutronium, 2 Solar Ember | Missile Battery Blueprint |
+| Tesla Pylon | 4 Plasma Shard, 2 Void Dust | Tesla Pylon Blueprint |
+| Shield Drone | 4 Cryo Core, 2 Neutronium | Shield Drone Blueprint |
+| Flame Sentry | 4 Solar Ember, 2 Plasma Shard | Flame Sentry Blueprint |
+
+### Deploy Mechanics
+
+- Each device has its own deploy key: [Z] Missile Battery, [X] Tesla Pylon, [C] Shield Drone, [V] Flame Sentry.
+- Each device has 1 charge. Charge restores when the deployed instance expires.
+- Only 1 instance of each device type active at a time. Multiple different devices can be active simultaneously.
+- Stored in `_deployed_turrets` list with `"type"` discriminator field.
+- Deploy charges tracked in `_deploy_charges` dict.
+
+### HUD Display
+
+Bottom-left HUD, third row: shows each equipped deployable with status:
+- **Ready**: [KEY] + device name + "RDY" (green) — press assigned key to deploy
+- **Active**: Device name + remaining seconds + timer bar (pulsing glow)
+- **Depleted**: Device name dimmed (charge used, waiting for expiry)
+
+### Data Location
+
+- Research items: `research_lab.py` (EXPLOSIVE/ENERGY/DEFENSE/ELEMENTAL tags)
+- Research effects: `research_effects.py` (stat bonuses + unlock flags)
+- Workshop recipes: `settings.py` -- `WORKSHOP_RECIPES`
+- Deploy logic: `playing_state.py` -- [E] key handler, `_deployed_turrets` update loop
+- Render: `playing_state.py` -- turret render loop (type-specific visuals)
+
+---
+
+## Mercenary Squads
+
+### Overview
+
+Hireable combat squads purchased as supplies in the Shop. Each squad type has its own deploy key (F5-F9), distinct AI behavior, and ship count. Most mercs are HP-based (fight until destroyed). Bombers are time-based (timed sortie). Multiple squads can be purchased and deployed independently in the same run.
+
+### Squad Types
+
+| Squad | Key | Ships | HP Each | Damage | Lifetime | Behavior | Cost | Discover |
+|-------|-----|-------|---------|--------|----------|----------|------|----------|
+| Strike Team | F5 | 3 | 8 | 2.0 | HP-based | Chase nearest enemy, strafe AI, rapid fire | 800 | wave 10 |
+| Heavy Escort | F6 | 2 | 20 | 4.0 | HP-based | Guard player at formation offsets, cluster targeting | 1200 | Ironclad boss |
+| Bomber Wing | F7 | 2 | 10 | 8.0 | 15s timer | Horizontal bombing runs dropping heavy nuke bombs (90 AoE) | 1000 | Sentinel boss |
+| Laser Escort | F8 | 2 | 8 | 0.4/tick | HP-based | Stay near player, continuous laser beam on nearest enemy | 1100 | Wraith Queen boss |
+| Swarm Pack | F9 | 5 | 4 | 1.0 | HP-based | Orbit nearest enemy, burst fire, scatter on hit | 700 | wave 8 |
+
+### Purchase & Activation
+
+1. Buy in Shop (MERCENARIES tab): `merc_strike`, `merc_heavy`, `merc_bomber`, `merc_sniper`, `merc_swarm`
+2. Max 1 of each type per run (max_qty: 1), but multiple different types can be purchased
+3. Each type has its own deploy key: F5 (Strike), F6 (Heavy), F7 (Bomber), F8 (Sniper), F9 (Swarm)
+4. During combat, press the corresponding F-key to spawn that squad at player position
+5. One use per type per run — each squad's `deployed` flag set after deployment
+
+### MercSquadShip Class (enemies.py)
+
+Ships are added to `ally_ships` list and receive updates/collision via the ally system. Each has:
+- Type-specific AI with smart targeting (`_pick_target()` with modes: lowest_hp, highest_hp, nearest, cluster)
+- Unique ship shape per type (6-point fighter, wide gunship, flat bomber, slim sniper, diamond dart)
+- Exhaust trail (last 4 positions as fading circles), HP bar (green-yellow-red gradient), chevron badge
+- Screen edge avoidance (uses ENEMY_EDGE_MARGIN), separation force, smooth angle rotation (tier 1 enemy values)
+- Most types HP-based (fight until destroyed). Bomber is time-based (timed sortie with timer ring)
+- `take_hit(pos)` triggers type-specific reactions (swarm scatter)
+- All bullets include `"owner"` field for type-specific projectile visuals
+
+### AI Behaviors
+
+- **Strike**: Lead-aim targeting via `lead_aim()`, picks lowest-HP enemy, strafe/approach/retreat cycle (mirrors enemy strafe AI), orange elongated bullet streaks
+- **Heavy**: Formation offsets based on ship index (guards player), targets enemy clusters, lead-aim shooting, shield shimmer when HP>75%, large blue-white round bullets
+- **Bomber**: TIME-BASED (15s sortie). Flies into enemy clusters and orbits over them, dropping heavy nuke bombs (8 dmg, 90px AoE). Nuke explosions deal AoE damage with falloff, push enemies/asteroids, screen shake + flash + expanding shockwave ring. Pulsing bomb bay indicator, timer ring on ship.
+- **Laser Escort**: Stays near player at formation offset (tight orbit), fires rapid low-damage laser bolts (0.4 dmg, 6-frame interval) at nearest enemy. Draws continuous green laser beam to target. Compact hull with dual emitter pods.
+- **Swarm**: Distributed targeting (each picks different enemy by index), orbit behavior, burst fire (3 rapid then pause), scatter on hit (15 frames), small yellow dot bullets
+
+### HUD Display
+
+Bottom-left HUD, third row (after deployable devices): shows one box per purchased merc type in key order (F5-F9):
+- **Available**: "[F5] STRIKE" (colored border, key label) — press F-key to deploy
+- **Active (HP types)**: "STRIKE x3 24HP" with alive count, total remaining HP, HP bar (pulsing glow)
+- **Active (Bomber)**: "BOMBER x2 12s" with alive count, remaining seconds, timer bar
+- **Fallen**: "STRIKE FALLEN" dim text (all ships destroyed)
+
+Multiple boxes can appear side-by-side if multiple types are purchased. Each box is 95px wide with 3px gap.
+
+### Data Location
+
+- Squad stats: `settings.py` -- `MERC_STATS` dict
+- Key mapping: `settings.py` -- `MERC_KEY_ORDER`, `MERC_KEY_LABELS`, `MERC_DISPLAY_NAMES`
+- Shop entries: `settings.py` -- `SHOP_MERCS` dict (merc_strike through merc_swarm), separate from SHOP_SUPPLIES
+- Ship class: `enemies.py` -- `MercSquadShip`
+- Deploy: `playing_state.py` -- F5-F9 key handler + per-type click buttons
+- State: `_merc_squads` dict (type -> {available, ships, deployed}), `_merc_ships` list
+
+---
+
 ## Combat Mechanics
 
 ### Damage Pipeline
@@ -617,6 +751,25 @@ if power_boost: base_dmg *= 2.0
 
 Shows "IMMUNE" (gray) or "WEAK!" (yellow) floating text on hit.
 
+### Boss-Specific Resistances (Soft Ship Gates)
+
+Certain bosses have overridden resistance values that differ from the standard armor-type table. This prevents a single damage type (particularly ELEMENTAL at 1.5x against both SHIELDED and ARMORED) from being universally effective against all bosses.
+
+**BOSS_RESISTANCES** dict (settings.py) stores per-boss overrides. The `_get_resistance(target, dmg_type)` helper method checks boss overrides first, then falls back to the standard `ENEMY_RESISTANCES` table. All damage paths (apply_damage_logic, beam weapons, chain lightning, explosion damage) use this helper.
+
+| Boss | Standard Armor | ELEMENTAL Override | Effect |
+|------|---------------|-------------------|--------|
+| Sentinel | SHIELDED (ELEMENTAL 1.5x) | 0.5x | Forces ENERGY weapons |
+| Ironclad | ARMORED (ELEMENTAL 1.5x) | 0.5x | Forces EXPLOSIVE weapons |
+| Iron Sentinel | SHIELDED | 0.5x | Forces ENERGY |
+| Storm Sentinel | SHIELDED | 0.5x | Forces ENERGY |
+| Iron Bastion | ARMORED | 0.5x | Forces EXPLOSIVE |
+| Siege Ironclad | ARMORED | 0.5x | Forces EXPLOSIVE |
+| Frost Sentinel | SHIELDED | 0.5x | Forces ENERGY |
+| Blaze Ironclad | ARMORED | 0.5x | Forces EXPLOSIVE |
+
+This creates soft ship gates: players must equip the correct damage type for each boss, encouraging chassis switching and weapon variety rather than relying on a single loadout for all content.
+
 ### Player Damage (damage_player())
 
 Damage pipeline for hits against the player:
@@ -626,6 +779,10 @@ Damage pipeline for hits against the player:
 4. **Take 1 HP damage**: `current_health -= 1`, screen_shake (0 if stun_immune), combo reset
 5. **Post-damage triggers**: Reactive Armor reflect, Cryo Barrier freeze
 6. **Supply auto-triggers**: Emergency Flare (HP<=2), Cryo Grenade (HP<=1)
+
+### Soul Siphon Drain Cooldown
+
+The Soul Siphon weapon (Vampire chassis exclusive, w_id 4) heals +1 HP when a drain bullet damages an enemy. To prevent excessive healing at high fire rates, drain heals are rate-limited by `DRAIN_COOLDOWN_FRAMES` (45 frames = 0.75 seconds). The bullet still deals full damage on every hit, but the heal only triggers when the cooldown has expired. Maximum drain healing: ~1.3 HP/second. The cooldown is shared across all drain hit types (regular enemies, bosses, nemesis). Other Vampire healing sources (passive lifesteal, Blood Pact, Vampirism synergy, research tree) are unaffected by this cooldown.
 
 ### Active Supply Abilities In Combat
 
@@ -660,12 +817,26 @@ Mission defend/defend_count: 40% of enemies target ally ships instead.
 
 Boss HP = `300 * hp_mult * diff_mult * wave_scale(cap 4.0) * cycle_mult(cap 1.5)`
 
-HP multipliers (rebalanced): Sentinel 1.5, Ironclad 3.0, Wraith Queen 4.5, Hive Mind 6.0, Overlord 8.0. Later bosses scale up to Primordial 14.0.
+HP multipliers: Sentinel 1.0, Ironclad 2.0, Wraith Queen 4.5, Hive Mind 6.0, Overlord 8.0. Later bosses scale up to Primordial 14.0.
 
 Bosses cycle after wave 25. wave_scale caps at 4.0 (was 8.0), cycle_mult caps at 1.5 (was 2.0).
 
+### Early Boss Tuning (Sentinel & Ironclad)
+The first two bosses are intentionally gentler to help new players progress:
+- **Sentinel**: HP mult 1.0 (was 1.5), slower summons (360 interval, was 240), milder enrage (1.5x fire, was 2.0x), 8 shield pulse bullets (was 12), shorter invuln window (40 frames, was 60)
+- **Ironclad**: HP mult 2.0 (was 3.0), slower summons (420 interval, was 300), milder enrage (1.8x fire, was 2.5x), slower charge speed, 10 shockwave bullets (was 16)
+
 ### Phase Recovery Windows
-When a boss transitions to a new phase (60%, 30%, 15% HP), it pauses attacks for 2 seconds (120 frames). A white pulsing ring visual indicates the recovery window.
+When a boss transitions to a new phase (60%, 30%, 15% HP), it pauses attacks. Early bosses (Sentinel, Ironclad) get 3 seconds (180 frames); all others get 2 seconds (120 frames). A white pulsing ring visual indicates the recovery window.
+
+### Boss Phase Telegraph
+When a boss enters a new phase, a warning label appears above the boss:
+- Phase 2: "BOSS ENRAGED!" (yellow)
+- Phase 3: "BOSS DESPERATE!" (orange)
+- Phase 4: "FINAL PHASE!" (red)
+
+### Pre-Boss Warning
+During the explore phase before a boss wave, a floating warning displays the boss name and armor type (e.g. "WARNING: SENTINEL INCOMING! Armor: SHIELDED - Equip accordingly!"). This gives players time to prepare.
 
 ### Boss HP Bar Weakness Hint
 The boss HP bar now shows which damage type deals the most damage: e.g. "Weak to: ENERGY (2.0x)". Color-coded by damage type.
@@ -679,7 +850,7 @@ Two waves before each boss wave, an elite "captain" enemy spawns with the same a
 
 ### Chassis (17 types)
 
-Each chassis has unique stats (speed, HP modifier), a unique built-in weapon, slot configuration (weapons/mods/devices/copilots), a passive ability, and an ultimate ability. Each chassis description explains its playstyle and the "when" field tells the player why to pick it.
+Each chassis has unique stats (speed, HP modifier), a unique built-in weapon, slot configuration (weapons/mods/devices/copilots), a passive ability, and an ultimate ability. Each chassis description explains its playstyle and the "when" field tells the player why to pick it. The `weapon_desc` field describes the chassis's combat capability, recommended weapon pairings, and ultimate ability combat effect.
 
 Chassis are unlocked by defeating bosses (see `BOSS_LOCKED_CHASSIS` in settings.py).
 
@@ -711,20 +882,35 @@ Each chassis has a unique ultimate that charges via kills (5 charge per kill, 10
 
 Each ultimate has a unique per-chassis visual color (defined in `ULT_COLORS` dict in settings.py) and distinct visual aura pattern rendered around the ship during the active duration.
 
-### Copilots (5: Vex, Mira, Jax, Kael, None)
+### Copilots (8: Vex, Mira, Jax, Kael, Nova, Zara, Rex, None)
 
-Companion AI with unique abilities. Selected in the Copilot screen. Up to 2 copilots depending on chassis slot config.
+Companion AI with unique abilities. Selected in the Copilot screen. Up to 2 copilots depending on chassis slot config. Each copilot follows the player on a wing position (left or right) with floating animation and exhaust trail.
 
 #### Boss Unlock Gates
 Copilots are locked behind boss defeats. Must defeat the required boss before purchasing/recruiting.
 
-| Copilot | Unlock Boss | Cost |
-|---------|-------------|------|
-| None | - | Free |
-| Vex | Sentinel (Wave 5) | 2000cr |
-| Mira | Sentinel (Wave 5) | 2000cr |
-| Jax | Ironclad (Wave 10) | 2500cr |
-| Kael | Wraith Queen (Wave 15) | 3000cr |
+| Copilot | Unlock Boss | Cost | Role |
+|---------|-------------|------|------|
+| None | - | Free | - |
+| Vex | Sentinel (Wave 5) | 2000cr | DPS |
+| Mira | Sentinel (Wave 5) | 2000cr | SUPPORT |
+| Jax | Ironclad (Wave 10) | 2500cr | DEFENSE |
+| Kael | Wraith Queen (Wave 15) | 3000cr | DPS |
+| Nova | Hive Mind (Wave 20) | 3500cr | DPS |
+| Zara | Overlord (Wave 25) | 4000cr | SUPPORT |
+| Rex | Ironclad (Wave 10) | 2500cr | UTILITY |
+
+#### Copilot Abilities
+
+| Copilot | Ability | Effect |
+|---------|---------|--------|
+| Vex | Lightning Strike | Every 2 seconds, fires lightning at the highest-HP enemy for 4 damage |
+| Mira | Repair Drone | Passive healing aura (handled in PlayingState) |
+| Jax | Deflector Shield | Every 10 seconds, creates a 110px shield bubble that destroys enemy bullets for 1 second |
+| Kael | Boss Hunter | Locks onto bosses, fires lightning every 2 seconds. All player damage to bosses is multiplied by 1.5x |
+| Nova | Solar Flare | Every 5 seconds, erupts in a plasma nova dealing 3 damage to all enemies and bosses within 150px |
+| Zara | Time Fracture | When the player takes actual HP damage, all enemies and bosses within 200px are slowed by 60% for 3 seconds |
+| Rex | Lucky Magnet | Doubles pickup collection range. Every pickup has a 25% chance to give double value (shown as "LUCKY!" floating text) |
 
 Locked copilots show "LOCKED" badge in the list and "Defeat [boss] to unlock" in the detail panel. Gate checks reference `save_data["bosses_defeated"]`.
 
@@ -734,19 +920,123 @@ Locked copilots show "LOCKED" badge in the list and "Defeat [boss] to unlock" in
 
 ### Wave Types
 
-Standard, elite_surge, swarm, reinforced, dense, armored_up, bounty, hazard
+Standard, elite_surge, swarm, reinforced, dense, armored_up, bounty, hazard, swarm_rush
+
+- **swarm_rush**: enemy_count_mult=3.0, hp_mult=0.4. Triple enemies with 40% HP each. Cap raised to 80 enemies.
 
 ### Wave Modifiers
 
 Applied randomly to non-boss, non-hazard waves for variety.
 
+- **glass_enemies**: Enemies have 50% HP but 1.6x speed. Fragile but fast.
+- **explode_death**: Enemies chain-react on death, dealing 5 damage to nearby enemies within 100px. Particle burst on death.
+- **magnet_rocks**: Asteroids home toward the player at 0.03 acceleration within 400px range.
+- **cloaked_spawn**: Enemies spawn cloaked (low alpha). Must be discovered through proximity or damage.
+
 ### Objectives
 
 Per-wave optional goals with credit + scrap rewards. Streak bonuses (+50cr per consecutive completion). PERFECT WAVE (no damage + objective) = 3x reward.
 
+### Enemy Spawn Limits (Size Budget System)
+
+- **Enemies per wave:** `min(40, 4 + wave * 1.2)`. Modified by "dense" (1.5x) and curse multipliers.
+- **Size budget cap:** `ENEMY_SIZE_BUDGET` (30). Each enemy consumes a number of slots based on its base radius. The wave spawner pauses when the total budget is consumed. Queued enemies resume spawning as others are killed. A hard cap of `MAX_ACTIVE_ENEMIES` (25) still applies as a safety limit.
+- **Slot cost by radius** (`ENEMY_SIZE_THRESHOLDS`):
+
+| Max Radius | Slot Cost | Typical Enemies |
+|------------|-----------|-----------------|
+| 10 | 1 | seeker, scout, drone, swarmling |
+| 14 | 1 | sniper, assassin, striker, warper |
+| 22 | 2 | berserker, artillery, nexus, stalker |
+| 35 | 3 | juggernaut, goliath, brute, harbinger |
+| 36+ | 4 (default) | colossus, dreadnought, hive_queen |
+
+- **Effect:** The budget naturally limits large enemies. A screen full of 30 swarmlings (cost 1 each) fills the budget, but only 7-8 large tanks (cost 3-4 each) can spawn simultaneously. This prevents screen cramping while preserving large swarm waves.
+- **Budget pre-check:** Before spawning each enemy, the system checks if adding its slot cost would exceed the budget. If so, that spawn is deferred until budget frees up.
+- **Helper:** `_current_enemy_budget()` computes `sum(e.slot_cost for e in self.enemies)` at spawn time.
+- **Exempt from cap:** Boss summons, splitter/infestor death spawns, hive carrier spawns, trap crate elites, pre-wave special spawns (captains, nemesis, pirates).
+- **HP compensation:** `wave_boost = 1 + min(wave * 0.12, 3.0)`. Individual enemies are tougher to compensate for lower total counts. At wave 25, enemies have 4.0x base HP (up from 2.5x).
+
+**Increased HP for large tank enemies** (to compensate for fewer spawns):
+
+| Enemy | Old HP | New HP |
+|-------|--------|--------|
+| juggernaut | 20 | 30 |
+| goliath | 25 | 40 |
+| colossus | 40 | 60 |
+| dreadnought | 50 | 75 |
+| harbinger | 35 | 50 |
+| brute | 16 | 24 |
+| hive_queen | 30 | 45 |
+| hive_carrier | 18 | 28 |
+
 ### Explore Events
 
-Between combat waves: asteroid_field, supply_drop, data_cache, scrap_storm, etc.
+Between combat waves, a weighted random event is selected from the explore event pool. Events add variety to rest phases.
+
+**Original Events:** asteroid_field, supply_drop, data_cache, scrap_storm, derelict_fleet, rest_stop, shop_beacon, rare_asteroid, nebula
+
+**New Explore Events (6 enhancements):**
+
+| Event | Weight | Effect |
+|-------|--------|--------|
+| mine_drift | 10 | Spawns 8-12 SpaceMines drifting through the field. "MINES DETECTED" warning. |
+| gravity_riptide | 10 | Spawns 1-2 GravityWells + 2-4 pickups near each. Navigate around the pull. |
+| solar_surge | 8 | Activates pulsing orange tint + 1 HP damage every 180 frames (respects i-frames/shields). Spawns asteroids + pickups. |
+| pirate_ambush | 8 | Spawns a Pirate Marauder during explore with negotiation overlay. Weight 0 if pirate already active or wave too low. |
+| nemesis_ambush | 5 | Spawns a Nemesis Enemy during explore. Weight 0 if nemesis interval not reached. |
+| lore_beacon | 12 | Spawns a collectible LoreBeacon. Weight 0 if all 16 lore entries already seen. |
+
+**Event Pool Weights:** Each event has a configurable weight in `EXPLORE_EVENT_WEIGHTS`. Ineligible events have weight zeroed at runtime.
+
+### Explore Mini-Objectives
+
+40% chance (`EXPLORE_OBJECTIVE_CHANCE`) per explore phase, an optional timed objective appears with bonus rewards.
+
+| Objective | Target | Reward |
+|-----------|--------|--------|
+| Salvage Derelicts | 3 | 300 CR + 1 material |
+| Clear Asteroids | 8 | 200 CR |
+| Collect Pickups | 5 | 250 CR + 1 material |
+| Survive Ambush | 1 (kill) | 500 CR + 2 materials |
+
+- "Survive Ambush" only offered when pirate_ambush or nemesis_ambush is the active event
+- Progress tracked via hooks in derelict salvage, asteroid destroy, pickup collect, and enemy kill code paths
+- HUD shows objective label, progress counter, and progress bar in the top-right during explore
+- Rewards granted immediately on completion with floating text
+
+### Wandering Trader
+
+A rare merchant ship that crosses the screen during explore, offering discounted goods.
+
+- **First appearance:** Wave 3+
+- **Spawn chance:** 18% per explore phase (independent of event)
+- **Activation:** Fly within 100px proximity to trigger the shop overlay
+- **Items:** 3 random items from pool (celestial materials at 105 CR, pickups at 70 CR)
+- **Discount:** 30% off base prices (0.7 multiplier)
+- **Entity:** WanderingTrader class, teal/green merchant ship, drifts horizontally, does not shoot
+- **Shop overlay:** Dark overlay with 3 item cards, keys 1/2/3 or arrows+enter, ESC to close
+- **Timer freeze:** Explore timer paused while shop is open
+
+### Lore Beacons
+
+Collectible floating beacons containing world-building text and a small credit bonus.
+
+- **Entity:** LoreBeacon class, pulsing blue diamond with "LORE" label
+- **Collection:** Magnet-pulled toward player, collected on contact
+- **Content:** 16 unique lore entries about bosses, materials, chassis, and the game world
+- **Credit bonus:** +50 CR per beacon (`LORE_BEACON_CREDIT_BONUS`)
+- **Persistence:** Collected lore indices saved to `save_data["lore_seen"]`; once all 16 seen, lore_beacon weight drops to 0
+
+### Space Weather Transitions
+
+During the explore phase, the environment gradually transitions to preview the next wave's conditions.
+
+- **Pre-selection:** Next wave's environment selected at explore start using `WAVE_ENV_WEIGHTS`
+- **Gradual tint:** If next environment has a tint, it ramps from 0% to 100% over the explore duration
+- **Asteroid density:** If next environment is asteroid_belt, density gradually increases during explore
+- **Combat application:** When combat starts, the pre-selected environment is used instead of random selection
+- **Boss waves:** Always preview "normal" (boss waves force normal environment)
 
 ### Ammo System
 
@@ -842,6 +1132,112 @@ Every collision type produces visible sparks at the contact point:
 
 **Bullet trails:** Heavy weapons (Railgun, Missile Pod, Nuke, Ion Cannon) store last 5 positions as fading afterimage lines. Nuke emits smoke particles, Ion Cannon emits electric sparks, Missile Pod has bright engine glow.
 
+### Weapon Special Mechanics
+
+Several weapons have unique mechanics beyond simple projectiles:
+
+#### Acid Pool (ID 18) — Dissolving Zone
+- Fires a slow projectile (speed 0.6x) that creates a dissolving zone on impact or expiry
+- Pool lasts 3 seconds (180 frames), 4.5s when evolved (MK2: pool size +50%)
+- Pool radius: 40px base, 55px evolved
+- Deals 0.8 damage every 0.5 seconds to all enemies inside the zone
+- Perks can increase tick damage and add slow effect
+- Pool visuals: animated green bubbling circle with fade-out
+
+#### Napalm Launcher (ID 35) — Burning Pools
+- Fires incendiary rounds that create burning pools on impact
+- Pool lasts 5 seconds (300 frames), affected by napalm_pool_duration perk
+- Pool radius: 50px, deals 0.8 damage every 0.5 seconds
+- Enemies standing in napalm pools also receive burn DOT (1.5s burn)
+- Pool visuals: animated orange/red fire effect with fade-out
+- True area denial — forces enemies to move or take continuous fire damage
+
+#### Plasma Cutter (ID 32) — Short Range
+- Focused plasma blade with limited range (~234px, ~292px with range perk)
+- High damage (2.0x multiplier) and piercing (1 base, 2 with perk)
+- Designed for close-quarters combat — requires aggressive positioning
+- Rapid fire (18-frame cooldown)
+
+#### Hellfire Lance (ID 25) — Burn Amplification
+- Burning projectile that ignites targets for 3-second burn DOT
+- ALL damage sources deal +30% to burning targets (global amplification)
+- Rewards aggressive play: ignite then follow up with heavy hits
+- Burn duration extendable via hellfire_lance_burn_duration perk
+
+#### Holy Lance (ID 27) — Execute Healing
+- Blessed energy spear with +100% damage to targets below 50% HP (EXECUTE!)
+- Execute kills restore 1 HP to the player
+- Execute threshold can be raised above 50% via perk
+- Encourages target prioritization — finish wounded enemies for healing
+
+#### Frost Ray (ID 36) — Frozen Crit Bonus
+- Cryo beam that freezes (stuns) targets on hit
+- Built-in mechanic: frozen enemies take DOUBLE crit damage from ALL weapons
+- Freeze duration affected by cryo_caster_freeze_duration perk
+- Freeze spread perk: frozen status spreads to nearby enemies within 80px
+- Combo weapon: freeze targets then switch to high-crit weapon for massive damage
+
+#### Glitch Shot (ID 30) — Confusion (Enemies Attack Each Other)
+- Electronic warfare rounds that apply CONFUSED status to enemies
+- Confused enemies attack other enemies every 20 frames (0.33s)
+- Confusion lasts ~3 seconds (180 frames), duration affected by perk
+- Confused enemies also receive a stun (half confusion duration)
+- Friendly-fire bullets from confused enemies deal contact_dmg damage
+- Targets other non-confused enemies within 200px
+
+#### Lightning Chain (ID 37) — Chain Arcing
+- Arcing electricity that jumps between up to 5 nearby enemies (8 when evolved)
+- Each chain target within 200px receives 70% of primary damage
+- Secondary chains (after first jump) deal 40% damage
+- Additional chains available via perk
+
+#### Cluster Bomb (ID 34) — Sub-munition Split
+- Fragmentation ordnance that splits into 8 sub-munitions on expiry
+- Each bomblet has 30px AOE and deals 1 damage
+- Homing bomblets available via perk
+- Extra bomblets available via perk
+
+#### Gatling Turret (ID 38) — Deployable Auto-Turret
+- Deploys a stationary auto-turret at your current position
+- Turret lasts 10 seconds (20 seconds when evolved/MK2)
+- Auto-targets and fires at nearest enemy within 300px range
+- Fires every 3 frames with slight spread
+- Multiple turrets can be deployed simultaneously
+- Turret damage scales with weapon level and upgrades
+- Visual: circle with range indicator and rotating barrel pointing at target
+- 60-frame deployment cooldown (longer than normal weapons)
+
+### Ion Cannon Charge Mechanic (Weapon ID 33)
+
+The Ion Cannon uses a unique hold-to-charge, release-to-fire system unlike any other weapon:
+
+**Charging:**
+- Hold SPACE (or fire button) while Ion Cannon is selected to accumulate charge
+- Charge builds over 90 frames (1.5 seconds) from 0% to 100%
+- Visual: cyan particles spiral inward toward the ship during charge
+- Charge bar appears below the ship showing current charge level
+- Bar turns white and ship glows with pulsing ring at full charge
+
+**Firing (on release):**
+- Minimum 10% charge required to fire
+- Damage scales: 2x base at min charge -> 10x base at full charge
+- AOE scales: 30px at min -> 100px at full charge
+- Speed scales: 0.5x at min -> 1.0x at full charge
+- Pierce: 0 at low charge, 1 at 80%+, 3 at 100% with Ion Cannon Mastery
+- Slow effect: bullets are slow at <50% charge, full speed at 50%+
+- Cooldown: 20 frames at min charge -> 60 frames at full charge
+
+**Full Charge Rewards (80%+):**
+- Screen shake + cyan flash
+- "CHARGED!" or "FULL CHARGE!" floating text
+- Larger glowing energy orb projectile visual
+
+**Ion Cannon Mastery (Research):**
+- +30% charge speed (charges faster)
+- Full charge grants 3 pierce (penetrates multiple targets)
+
+**Data:** `_ion_charging`, `_ion_charge`, `_ion_charge_pct` in PlayingState. Bullet stores `ion_charge` key for visual scaling.
+
 ---
 
 ## Combat Feel & QoL
@@ -852,38 +1248,14 @@ Heavy weapons kick the ship backward on fire. Defined in `WEAPON_RECOIL` dict (s
 - Visual offset: ship sprite shifts backward 2-4px, decays at 0.6x per frame
 - Weapons with recoil: Heavy Cannon (1.2), Siege Mortar (1.8), Railgun (1.5), Missile Pod (0.8), Nuke (2.0), Flak Cannon (0.6), Gravity Bomb (1.0), Hellfire Lance (1.0), Siege Breaker (1.4), Ion Cannon (1.2)
 
-### Engine Flame Animation
+### Engine Flame Animation (REMOVED)
 
-All ships (player and enemies) have per-frame animated engine exhaust flames:
+Per-frame animated engine exhaust flames have been removed from both enemy and player ships. The animated flame rendering added visual noise without gameplay value, making the screen harder to read during dense combat.
 
-**Flame Structure (4 layers, back to front):**
-1. **Tip** (ENGINE_FLAME_TIP): Dark red, longest reach (120% of flame_len), narrowest, wobbles laterally
-2. **Outer** (ENGINE_FLAME_OUTER): Orange, 85% length, medium width
-3. **Mid** (ENGINE_FLAME_MID): Yellow, 55% length, wider
-4. **Core** (ENGINE_FLAME_CORE): White-hot, 30% length, bright nozzle dot
-
-**Animation:**
-- Flame length scales with ship velocity (idle=20% thrust, full speed=100%)
-- Per-engine flicker uses `sin(ticks * 0.012 + engine_index * offset)` for independent wobble
-- Lateral wobble on the tip layer creates a realistic wind-shear effect
-- Flicker amplitude: 25% of base flame length (ENGINE_FLAME_FLICKER_AMP)
-
-**Per-Behavior Engine Layout (BEHAVIOR_ENGINE_POS):**
-
-| Behavior | Engines | Flame Length | Notes |
-|----------|---------|-------------|-------|
-| rush | 2 (twin) | 0.5x radius | Long flames for speed feel |
-| strafe | 2 (wide-set) | 0.4x radius | Outboard nacelle engines |
-| snipe | 1 (center) | 0.55x radius | Single powerful thruster |
-| orbit | 3 (triple) | 0.35x radius | Three-engine cluster |
-| teleport | 1 (compact) | 0.4x radius | Hidden thrust profile |
-| swarm | 1 (tiny) | 0.35x radius | Small but proportional |
-| bomb | 1 (center) | 0.3x radius | Short, low-power |
-| tank | 3 (triple) | 0.35x radius | Heavy engine cluster |
-
-**Player Ship:** Twin engines at +-6px lateral offset, 12px below center. Flame extends downward (ship faces UP). Same 4-layer rendering with velocity-based thrust scaling.
-
-**Sprite Nozzles:** Static metallic bell housings baked into sprites (dark ring + inner ring + combustion core). Per-frame flames overlay on top of the sprite.
+- **Removed from settings.py:** `BEHAVIOR_ENGINE_POS` dict, `ENGINE_FLAME_CORE`, `ENGINE_FLAME_MID`, `ENGINE_FLAME_OUTER`, `ENGINE_FLAME_TIP`, `ENGINE_FLAME_FLICKER_SPEED`, `ENGINE_FLAME_FLICKER_AMP` constants.
+- **Removed from enemies.py:** Per-frame 4-layer flame rendering block in `Enemy.draw()`.
+- **Removed from playing_state.py:** Player ship twin engine exhaust flame rendering.
+- **Retained:** Static metallic engine nozzle housings baked into sprites at generation time (sprites.py). Ships still have visible engine bells, just no animated flames.
 
 ### Damage Number Scaling
 Floating damage text scales with hit magnitude using 3 font tiers:
@@ -913,9 +1285,58 @@ Shield and Power pickups are stored in the player's inventory for manual activat
 
 ### Pickup Magnetism
 All pickups (health, shield, ammo, power) are attracted toward player within magnet_range:
+- Base magnet range: 100px (was 80px)
 - Accelerating pull: `speed = 3.0 + (1.0 - dist/range) * 5.0` (closer = faster)
 - Visual trail: 25% chance per frame of colored particle between pickup and player
 - Stacks with existing magnet upgrades (perm_levels, Scrap Magnet device, research)
+
+### Mercy Pickup System
+When the player is below 40% HP, pickup drops are biased toward health pickups:
+- Normal weights: health 30, ammo 25, power 20, shield 15, weapon 10
+- Mercy weights: health 55, ammo 15, power 10, shield 15, weapon 5
+
+### Early Game Pickup Rate
+Waves 1-10 have a 10% base pickup drop rate per enemy kill (was 6%). This helps new players sustain themselves through the learning period.
+
+### Early Game Balance Tuning
+
+**Wave Clear Healing:**
+- Waves 1-10: +2 HP per wave clear (with floating text indicator)
+- Waves 11+: +1 HP per wave clear (unchanged)
+
+**Rest Stop Healing:**
+- Below 50% HP: rest stop heals +2 HP (was always +1)
+- Above 50% HP: rest stop heals +1 HP (unchanged)
+
+**Rest Stop Event Weight:**
+- Increased to 12 (was 5), making healing events 2.4x more common
+
+**Early Wave Enemy Scaling:**
+- Waves 1-5: `min(40, 3 + wave * 1.0)` enemies (fewer, gentler)
+- Waves 6+: `min(40, 4 + wave * 1.2)` enemies (unchanged)
+
+**Early Wave Spawn Rate:**
+- Waves 1-4: minimum 1200ms between spawns (slower cadence)
+- Waves 5+: normal formula `max(400, 1500 - wave * 80)`
+
+**Early Wave Credit Bonus:**
+- Waves 1-8: +150 bonus credits per wave clear to help afford shop items
+
+**Early Explore Duration:**
+- Waves 1-5: 600 frame base (10 seconds, was 8 seconds)
+- Waves 6+: 480 frame base (unchanged)
+
+**Guaranteed Early Explore Events:**
+- Wave 1: always supply_drop (free pickups)
+- Wave 2: rest_stop if damaged, otherwise data_cache/supply_drop/scrap_storm
+- Wave 3: guaranteed mine_drift/gravity_riptide/lore_beacon for variety
+- Wave 4: guaranteed field_requisition (pre-boss preparation)
+
+**Invincibility Frames:**
+- Normal damage: 50 frames (was 40), giving ~0.83 seconds of safety
+
+**Combo Window:**
+- Increased to 150 frames (was 120), making kill chains 25% easier to maintain
 
 ---
 
@@ -932,7 +1353,19 @@ Random environmental conditions applied per wave (boss waves always "normal"):
 
 Environment is announced in wave intro banner alongside wave modifier.
 
-Defined in `WAVE_ENVIRONMENTS` and `WAVE_ENV_WEIGHTS` (settings.py).
+### Environment Announcements
+
+When a non-normal environment is selected, a center-screen splash announcement appears for `ENV_SPLASH_DURATION` (90 frames = 1.5 seconds). Announcements are defined in `WAVE_ENV_ANNOUNCEMENTS` dict (settings.py):
+
+| Environment | Announcement Text | Color |
+|---|---|---|
+| Asteroid Belt | ENTERING ASTEROID BELT | Orange (255, 180, 80) |
+| Nebula | NEBULA DETECTED | Purple (180, 120, 255) |
+| Solar Flare | SOLAR FLARE WARNING | Red-orange (255, 120, 60) |
+
+The splash renders centered below the wave announce banner, using a pulsing alpha fade effect (sin-based). Timer decays alongside other game timers in the update loop.
+
+Defined in `WAVE_ENVIRONMENTS`, `WAVE_ENV_WEIGHTS`, and `WAVE_ENV_ANNOUNCEMENTS` (settings.py).
 
 ### Sector Backgrounds (SECTOR_THEMES in settings.py)
 
@@ -981,11 +1414,61 @@ Each of the 5 boss types now has unique special attacks in addition to the share
 - Phase 2+: Faster timer-based armor cycling (every 180 frames, overrides phase-based cycling)
 - Phase 3+: Fires color-coded bullets matching current armor phase every 25 frames
 
+### Cycling Boss Specials (Waves 30-75)
+After wave 25, bosses cycle through 10 new types. Each has unique phase 2+ and phase 3+ attacks:
+
+| Boss | Wave | Armor | Phase 2 Attack | Phase 3 Enhancement |
+|------|------|-------|----------------|---------------------|
+| Void Reaver | 30 | UNARMORED | Dimensional Rift: 8 slow bullets in ring at offset position (200f) | Teleport + 16-bullet homing burst (homing=0.02) |
+| Storm Titan | 35 | SHIELDED | Lightning Chain: 3 fast tight-spread bullets (160f, spd=8) | Storm Surge: 20-bullet horizontal wall (300f) |
+| Plague Mother | 40 | SWARM | Toxic Cloud: 6 slow lingering bullets at player position (180f, life=300) | 12-bullet homing ring (homing=0.01) |
+| Siege Breaker | 45 | ARMORED | Artillery Barrage: 3 large spread shots (200f) | Siege Mode: locks position, rapid dual fire for 120 frames (400f) |
+| Dark Archon | 50 | SHIELDED | Mind Spike: 1 fast homing bullet (homing=0.04, spd=5, 150f) | Psionic Storm: 8-bullet homing ring (homing=0.015, 240f) |
+| Crimson Warden | 55 | ARMORED | Blood Lance: 5 tight-spread fast burst (180f) | Vampiric Drain: heals 0.5% max HP/120f + 3 aimed shots/90f |
+| Null Wyrm | 60 | UNARMORED | Void Coils: 6 bullets in weaving sin(timer) pattern (140f) | Gravity Pull: 4 bullets/frame random burst for 60 frames (300f) |
+| Omega Construct | 65 | SHIELDED | Turret Deploy: 4 stationary bullets placed around boss (spd=0, life=300, 200f) | Seeking missiles (_missile=True, homing=0.06, 120f) |
+| Entropy Lord | 70 | SWARM | Chaos Volley: 5 bullets randomized speed/dir/color (120f) | Entropy Ring: 16 bullets alternating speeds (240f) |
+| Primordial | 75 | SHIELDED | Primordial Echo: cycles simplified versions of all 5 original boss attacks (180f) | Genesis Spiral: dual counter-rotating 10-bullet spirals (200f) |
+
+- Siege Breaker's Siege Mode freezes movement for 120 frames during rapid fire
+- Crimson Warden's Vampiric Drain heals based on max HP, capped at 0.5% per tick
+- Primordial Echo cycles: shield ring, charge burst, teleport burst, focused fire, armor-colored shots
+
 ---
 
 ## Enemy Ship Designs
 
-Sprite reference for all 56 enemy ships. All sprites are procedurally generated in `sprites.py` (`_gen_enemy_sprites()`), sized by `max(20, int(radius * 2.8))` pixels. Pirate variants use dedicated `_draw_pirate_*` functions with darker metallic palettes and crimson accent markings. Tier 3+ enemies get a colored badge dot (T3=gold, T4=orange, T5=red) in the top-right corner.
+Sprite reference for all 56 enemy ships. All sprites are procedurally generated in `sprites.py` (`_gen_enemy_sprites()`), sized by `max(64, int(radius * 9.8))` pixels. Pirate variants use dedicated `_draw_pirate_*` functions with darker metallic palettes and crimson accent markings. Tier 3+ enemies get a colored badge dot (T3=gold, T4=orange, T5=red) in the top-right corner.
+
+### Tier 4-5 Capital Ship Enhancements
+
+Tier 4 and tier 5 enemies receive dramatic visual upgrades to match their combat significance. These enhancements are applied ON TOP of the base behavior hull via `if tier >= 4:` and `if tier >= 5:` blocks in each `_draw_*_ship()` function.
+
+**Tier 4+ Enhancements (all behaviors):**
+- Extended wing/armor plate structures beyond the base hull width
+- Additional weapon ports and gun barrels on wing hardpoints
+- Extra engine nacelles (side-mounted, typically 2 additional)
+- Reinforced hull plating and structural extensions
+
+**Tier 5+ Enhancements (all behaviors except swarm):**
+- Large central **reactor core** (`_reactor_core()` helper) — glowing multi-layered energy orb with outer glow halo, concentric ring details, and white-hot center. This is the most visually striking tier 5 feature.
+- **Weapon pods** (`_weapon_pod()` helper) — housing blocks with vertical gun barrels at wing extremities
+- Extended outer wing structures reaching 1.0-1.14x the base hull radius
+- Triple gun batteries on armor wings (3 barrels per side)
+- Additional outer engine pods (6-7+ total engines on tanks)
+- Side-mounted weapon arrays
+
+**Per-Behavior Tier 5 Identity:**
+
+| Behavior | Tier 5 Name | Capital Ship Feel |
+|----------|-------------|-------------------|
+| rush | Capital Interceptor | Extended blade wings, dual nose guns, small reactor |
+| strafe | Heavy Fighter | Double wing layer, 6+ engines, central reactor |
+| snipe | Heavy Sniper | Dual barrel system, extended stabilizers, wing engines |
+| orbit | Heavy Gunship | Massive reactor dome (0.2x radius), wing gun batteries |
+| teleport | Phase Capital | 5-prong array, triple energy cores, phase nodes |
+| bomb | Heavy Bomber | Extended warhead pods, heavier armor ring, thicker spikes |
+| tank | Capital Warship | Massive reactor (0.22x), triple gun batteries, weapon pods, 7+ engines |
 
 ### Hull Archetypes (by behavior)
 
@@ -1095,18 +1578,101 @@ Each behavior type has a distinct hull silhouette so players can identify enemy 
 
 ### Boss Ships (96x96, facing down)
 
+All 15 bosses have unique, highly detailed 96x96 sprites generated procedurally in `sprites.py` (`_gen_boss_sprites()`). Each boss is instantly recognizable by its silhouette and design language.
+
+#### Original 5 Bosses (Redesigned)
+
 | Name | Wave | Armor | RGB | Hull |
 |------|------|-------|-----|------|
-| Sentinel | 5 | SHIELDED | (80, 160, 255) | Blue hexagon. 6-sided polygon with inner hex, radial accent lines, central layered dome, shield ring overlay. |
-| Ironclad | 10 | ARMORED | (200, 140, 50) | Orange-brown rectangle. Rounded-corner box, grid seam lines, corner turret mounts, central armored cockpit. |
-| Wraith Queen | 15 | UNARMORED | (140, 80, 220) | Purple organic blob. Teardrop body, 5 crown spikes on top, 4 trailing tendrils, twin eye dots, mouth line. |
-| Hive Mind | 20 | SWARM | (80, 180, 60) | Green organic mass. Rounded blob, 7 internal cell circles (honeycomb), central glowing eye, 5 radial antennae. |
-| Overlord | 25 | CYCLES | (200, 50, 200) | Magenta/gold crown. Rounded body, 7 gold crown triangles on top, triple concentric rings, 3 gold turret squares. |
+| Sentinel | 5 | SHIELDED | (80, 160, 255) | "Ancient Shield Nexus" — Hexagonal shield frame with nested inner hex, 6 orbiting shield node circles on outer ring, central eye with bright core and iris ring, etched circuit lines radiating from center to vertices, shield rune marks on each face. |
+| Ironclad | 10 | ARMORED | (200, 140, 50) | "Indestructible War Engine" — Heavy rectangular tank body with beveled armor plates, 4 corner turret mounts (small squares with gun barrels), central reinforced viewport with layered plating, rivet dots along armor seams, exhaust ports with engine glow, cross-hatch armor texture lines. |
+| Wraith Queen | 15 | UNARMORED | (140, 80, 220) | "Phantom Matriarch" — Flowing organic crown shape with 5 spires, ghostly wisps trailing below (flowing tendrils), dual glowing eyes with fading trails, translucent layered body (lighter toward edges), small orbs orbiting the crown. |
+| Hive Mind | 20 | SWARM | (80, 180, 60) | "Living Superorganism" — Asymmetric organic mass with 7 cell node circles, pulsating veins connecting cells (thick lines), central nucleus with bright core, spore sacs budding off edges (small bumps), 5-6 tendril extensions reaching outward, layered membrane shading (lighter inner, darker outer). |
+| Overlord | 25 | CYCLES | (200, 50, 200) | "Supreme Fleet Commander" — Grand command ship silhouette (diamond + wing extensions), golden crown ridge with 7 spires, triple concentric power rings, 3 satellite weapon pods on ring positions, central eye/core with multi-layered glow, command bridge viewport detail. |
+
+#### 10 New Bosses (Waves 30-75)
+
+| Name | Wave | Armor | RGB | Hull |
+|------|------|-------|-----|------|
+| Void Reaver | 30 | UNARMORED | (100, 50, 200) | Jagged angular predator shape (star-like with asymmetric points), dark near-black void center with bright rim, distortion lines radiating from void center, sharp blade-like wing extensions. |
+| Storm Titan | 35 | SHIELDED | (50, 200, 255) | Massive cloud-like body with lightning bolt shapes, bright crackling arcs between nodes, eye of storm at center (calm bright circle), jagged electric crown. |
+| Plague Mother | 40 | SWARM | (120, 200, 50) | Bulbous organic sac body (irregular blob), multiple spawning pods (small circles budding off), toxic drip tendrils below, pustule details with varying green shading, infection veins spreading outward. |
+| Siege Breaker | 45 | ARMORED | (200, 180, 100) | Massive siege cannon front (barrel shape), heavy tracked fortress body, reinforced plate armor with bolt marks, smoke stacks / exhaust pipes. |
+| Dark Archon | 50 | SHIELDED | (200, 100, 255) | Humanoid upper silhouette (shoulders, head, floating), psionic crown halo above head, energy wings spreading from shoulders, rune circle at center. |
+| Crimson Warden | 55 | ARMORED | (255, 60, 60) | Tower shield front profile, crossed blade emblem on shield face, spiked pauldrons on sides, fortification battlements on top. |
+| Null Wyrm | 60 | UNARMORED | (40, 40, 80) | Serpentine S-curve body, multiple segmented sections, dim glowing dots along spine, open maw at head with teeth, tail trailing off with fade. |
+| Omega Construct | 65 | SHIELDED | (255, 200, 255) | Perfect geometric form (dodecagon + internal star), precise technical circuit-board lines, central processor core (bright), symmetrical weapon arrays. |
+| Entropy Lord | 70 | SWARM | (150, 255, 200) | Fractal-inspired shape (recursive triangles), chaotic swirling pattern lines, multiple unstable cores (3-4 glowing points), cracking/breaking edges. |
+| Primordial | 75 | SHIELDED | (255, 255, 200) | Largest/most complex design. Ancient stone-like texture (concentric irregular rings), rune carvings (angular marks on body), central ancient eye (layered glow), 4 elemental nodes at cardinal points (each a different color: red, blue, green, gold), weathered crack lines across surface. |
+
+### Boss Visual FX System
+
+Each boss has unique animated visual effects rendered live each frame in `Boss.draw()` (enemies.py). Effects use `pygame.time.get_ticks()` for smooth real-time animation with no per-frame surface allocations.
+
+#### Per-Boss Animated Effects
+
+Unique overlays drawn after the sprite but before the HP bar:
+
+| Boss | Animation | Details |
+|------|-----------|---------|
+| Sentinel | Rotating shield ring | 6 shield node dots orbit slowly (BOSS_ROT_SLOW = 0.001 rad/tick) |
+| Overlord | Triple counter-rotating power rings | 3 rings at different speeds (slow, -med, fast), each with 4 dots |
+| Wraith Queen | Ghostly wisps | 4 wisps at varying radii with sin() offset, fading alpha |
+| Hive Mind | Orbiting spore cells | 5 cells orbit at medium speed with slight radius variation |
+| Dark Archon | Rotating rune circle | 12-point rune circle rotates at medium speed + 4 rune nodes |
+| Omega Construct | Rotating star pattern | 6-line star rotates precisely at slow speed |
+| Primordial | Elemental orbit | 4 colored nodes (red, cyan, green, gold) orbit slowly |
+| Storm Titan | Lightning arcs | Flickering arcs between random positions, refreshed each frame |
+| Void Reaver | Distortion wave | Expanding/contracting ring ripple using sin() modulation |
+| Entropy Lord | Chaotic fragments | 3 orbiting fragments at varying speeds and radii |
+| Null Wyrm | Spine glow trail | Glowing dots along serpentine path with sin() offset |
+| Crimson Warden | Shield sparks | Small spark points at 4 cardinal positions |
+| Plague Mother | Toxic drip particles | Green drip dots falling below the boss |
+| Siege Breaker | Smoke puffs | Small gray circles rising above the boss |
+
+#### Phase-Specific Auras
+
+Escalating visual intensity as boss takes damage:
+
+| Phase | HP Threshold | Visual Effect |
+|-------|-------------|---------------|
+| Phase 1 | 100%-60% | No aura (clean sprite only) |
+| Phase 2 | 60%-30% | Subtle glow ring in boss color (thin, alpha-blended) |
+| Phase 3 | 30%-15% | Boss color aura + red warning shimmer ring |
+| Phase 4 | Below 15% | Multi-layer aura: inner red + outer white crackling ring (BOSS_PHASE4_PULSE speed) |
+
+#### Enrage Effect
+
+When boss enrages: rapid flickering multi-ring with red-orange-yellow gradient (3 concentric rings) plus 4 directional flame wisps rotating at BOSS_ENRAGE_FLICKER speed. Replaces the old single-ring enrage.
+
+#### Armor-Typed Rings
+
+Visual ring style matches boss armor type:
+
+| Armor Type | Ring Style |
+|-----------|------------|
+| SHIELDED | Hexagonal shield segments (6 arcs) with bright nodes at vertices (BOSS_ARMOR_NODE_R, BOSS_SHIELD_HEX_GAP) |
+| ARMORED | Thick angular bracket lines at 4 cardinal points |
+| SWARM | Organic dotted ring with 8 small orbiting cell dots |
+| UNARMORED | Dim broken/dashed ring (8 segments with gaps) |
+
+#### Constants (settings.py)
+
+| Constant | Value | Purpose |
+|----------|-------|---------|
+| BOSS_AURA_BASE_R | 6 | Added to boss radius for base aura size |
+| BOSS_ROT_SLOW | 0.001 | Slow rotation speed (rad/tick) |
+| BOSS_ROT_MED | 0.003 | Medium rotation speed |
+| BOSS_ROT_FAST | 0.005 | Fast rotation speed |
+| BOSS_ENRAGE_FLICKER | 0.025 | Enrage ring flicker speed |
+| BOSS_PHASE4_PULSE | 0.018 | Phase 4 aura pulse speed |
+| BOSS_ARMOR_NODE_R | 3 | Armor ring node dot radius |
+| BOSS_SHIELD_HEX_GAP | 4 | Gap between hexagonal shield segments |
 
 ### Summary
 
 - 50 standard enemies + 6 pirate variants = **56 total enemy ships**
-- 5 boss ships (96x96)
+- **15 boss ships** (96x96) with unique sprites and per-boss animated visual FX
 - Column key: T = Tier, R = collision radius, RGB = base color tuple
 
 ---
@@ -1183,6 +1749,117 @@ Roguelike modifiers that alter run stats. Selected from main menu with [M] key (
 
 ---
 
+## Combat Variety Overhaul
+
+### Bounty Targets
+
+Named elite enemies that spawn randomly during non-boss waves (wave 8+, 12% chance, minimum 5-wave interval). Each bounty has a unique base type, HP/speed multipliers, color, and a behavior twist.
+
+- **Behavior twists**: spawn_minions (spawns 2 ticks every 120 frames), armor_cycle (cycles armor type every 180 frames), clone_self (spawns 1HP clone every 200 frames), teleport_spam (teleports near player every 60 frames)
+- **Rewards**: Bonus credits + celestial materials on kill, shown as gold floating text and splash announcement
+- Tracked via `self._bounty_target` and `self._bounty_name`
+
+### Dimensional Rifts (replaces Skip Explore + Route Choices)
+
+After wave clear (every RIFT_INTERVAL waves, wave RIFT_MIN_WAVE+, non-boss), a **Dimensional Rift** is detected. Players choose from 3 random alternate dimensions or stay in normal space.
+
+**Trigger**: Combat-to-explore transition, every 3 non-boss waves starting at wave 3
+
+**Choosing a rift**:
+- Skips the explore phase entirely (risk: no field req, no black market, no healing pickups)
+- Next wave plays in the chosen dimension with unique combat modifiers
+- Rewards multiplied by the rift's reward_mult (1.5x to 3.5x)
+- Rift effects reset after the wave ends
+
+**Choosing Stay ([4] or ESC)**:
+- Normal explore phase proceeds as usual
+
+**10 Dimensions** (DIMENSIONAL_RIFTS dict in settings.py):
+
+| Dimension | Risk | Reward | Effect |
+|-----------|------|--------|--------|
+| Shadow Realm | HIGH | 2.0x | 300px visibility radius around player; darkness everywhere else |
+| Mirror Dimension | MEDIUM | 1.5x | All bullets gain +2 bounces off screen edges |
+| Temporal Rift | MEDIUM | 1.75x | Enemies half speed, double enemy count |
+| Void Pocket | LOW | 1.5x | Zero-gravity drift, erratic enemy movement, 2x materials |
+| Inferno Core | EXTREME | 3.0x | All enemies take 1 burn damage every 60 frames |
+| Nano Swarm | HIGH | 2.5x | Triple enemy count at 30% HP |
+| Phantom Zone | MEDIUM | 2.0x | Enemies phase in/out (immune when phased), player gets 2x fire rate |
+| Gravity Maelstrom | HIGH | 1.75x | Everything pulled toward screen center, heal 2 HP on wave clear |
+| Chaos Dimension | EXTREME | 3.5x | Wave modifier rotates every 8 seconds |
+| Crystal Cavern | MEDIUM | 2.0x | Indestructible crystal asteroid barriers, 3x materials |
+
+**Overlay**: Full-screen dark overlay with 3 rift cards showing icon, name, risk badge, reward multiplier, word-wrapped description, and key hints [1][2][3]. Stay option shown below as [4]. Supports keyboard and mouse input.
+
+**State variables**: `_rift_active`, `_rift_options`, `_rift_selection`, `_rift_effects`, `_rift_reward_mult`
+
+### Random Mid-Wave Events
+
+During combat (wave 5+, non-boss), random events can trigger with RANDOM_WAVE_EVENT_CHANCE probability per frame, with RANDOM_WAVE_EVENT_COOLDOWN between events.
+
+**6 Event Types** (RANDOM_WAVE_EVENTS dict):
+
+| Event | Effect |
+|-------|--------|
+| Asteroid Shower | Spawns 15 asteroids at once |
+| Supply Drop | Spawns 5 random pickups |
+| Enemy Reinforcements | Spawns 2-6 extra enemies (scales with wave) |
+| Solar Pulse | All enemies take 3 damage, screen flash |
+| Power Surge | Player gets 2x damage for 5 seconds |
+| Gravity Anomaly | All enemies pulled toward random point, asteroids displaced |
+
+Events announce with floating text and screen shake. Power surge shows a pulsing HUD countdown.
+
+### Escort Waves
+
+Every ESCORT_WAVE_INTERVAL waves (starting at ESCORT_FIRST_WAVE), a CargoShip spawns that the player must protect. Enemy bullets deal 3 damage to the escort.
+
+- **Success**: Escort exits screen alive = ESCORT_SURVIVE_CREDITS credits + ESCORT_SURVIVE_MATERIALS celestial materials
+- **Failure**: Escort destroyed = particle explosion + "CARGO DESTROYED!" text
+- Escort HP shown as top-center percentage HUD element with color-coded health
+
+### Dual Boss Encounters
+
+At wave 30+ (DUAL_BOSS_START_WAVE), boss waves have a 50% chance to spawn two bosses instead of one:
+
+- Each boss has DUAL_BOSS_HP_MULT (40%) of normal HP
+- Bosses are spaced DUAL_BOSS_SPACING pixels apart
+- Both bosses have 80% radius for visual clarity
+- "DUAL BOSS ENCOUNTER!" announced with red floating text
+
+### Weapon Mods
+
+Temporary weapon modifications that drop from elite enemies (15% chance) and bosses (40% chance):
+
+- Displayed as collectible pickups on the battlefield
+- Active mod shown as left-side HUD badge with remaining wave count
+- Duration decrements by 1 each wave; mod expires when waves_left reaches 0
+- Only one weapon mod can be active at a time
+- Defined in WEAPON_MODS dict (settings.py)
+
+### Route Choices (REMOVED)
+
+Replaced by Dimensional Rifts system above. The ROUTE_CHOICES dict has been removed from settings.py.
+
+### Wave Milestones
+
+Specific wave numbers trigger title unlocks (WAVE_MILESTONES dict). When reached:
+
+- Title added to `save_data["unlocked_titles"]`
+- First title auto-set as `active_title`
+- Splash announcement with milestone-specific color
+- Screen flash and shake for impact
+
+### Elite Affixes (New)
+
+Three new elite affixes added to ELITE_AFFIXES:
+
+- **splitting**: On death, spawns 2 smaller copies with 40% HP and 80% radius. Copies have `_affix_split_done=True` to prevent infinite splitting.
+- **haste_aura**: Nearby allies within 100px get +30% speed. Speed boost applied once per enemy (tracked via `_haste_boosted`).
+- **phase_shift**: Every 150 frames, becomes immune to bullets for 30 frames. During phase shift, bullets pass through the enemy.
+
+---
+
 ## Save Data Structure
 
 ### Core Fields
@@ -1211,12 +1888,71 @@ run_stats: {                  # cumulative stats for discovery conditions
 }
 ```
 
+### AI System Data
+
+```
+ai_learned_data: {               # AI persistence (saved at wave end, game over, victory)
+    "ai_system": {               # EnemyAISystem learned state
+        "mode": "EVOLVED",       # AI mode at time of save (OFF/ADAPTIVE/EVOLVED/APEX)
+        "frame": 12450,          # total frames processed
+        "adaptive": {...},       # MLP weights, mood, multipliers, total_updates, flow_reward
+        "neat": {...},           # genomes (nodes, connections), generation, best_fitness
+        "ppo": {...}             # actor/critic MLP weights, total_updates, avg_loss/entropy
+    },
+    "director": {                # AIDirector state (delegates to AdaptiveLearner)
+        "mood": "BALANCED"       # current mood label
+    }
+}
+```
+
+### Explore Phase Additions
+
+```
+lore_seen: []                # list of lore entry indices the player has collected
+```
+
 ### Save Migration
 
 - `_merge_loaded()` in `main.py` uses `setdefault()` for all new fields
 - Evolved weapons at old level 5 auto-migrate to level 6
 - Retroactive discovery checking runs against existing save data
+- `lore_seen` defaults to empty list for old saves
 - `drone_level` defaults to 0 (no drones) for new saves. Old saves with drone_level >= 1 keep their existing level.
+- `ascension_level` defaults to 0 for new saves.
+
+---
+
+## Ascension (Prestige) System
+
+Endgame progression loop. After reaching wave 25+ and dying, the player can ascend for a permanent damage bonus.
+
+### How It Works
+- **Eligibility**: Reach wave 25+ in a run, then die. The [A] ASCEND button appears on the Game Over screen.
+- **Reward**: Each ascension level grants +5% permanent damage bonus (applied as multiplier to `_run_mod_dmg` in `enter()`).
+- **Max Level**: 10 (max +50% damage at `ASCENSION_DMG_CAP`).
+- **HUD**: Golden "ASCENSION X" badge on left panel during gameplay when level > 0.
+
+### What Resets vs. What Stays
+
+| Resets | Stays |
+|--------|-------|
+| Credits to 0 | Unlocked weapons, chassis, copilots |
+| Checkpoint to wave 1 | Weapon levels, perm upgrades |
+| Purchased supplies | Research, crafted items |
+| Active run modifiers | Celestial materials, equipment |
+| | Bosses defeated, run history |
+| | Scraps, data cores, reputation |
+| | Ascension level (increments) |
+
+### Constants
+- `ASCENSION_MIN_WAVE = 25` — minimum wave to unlock ascension
+- `ASCENSION_DMG_BONUS = 0.05` — +5% per level
+- `ASCENSION_DMG_CAP = 0.50` — max +50%
+- `ASCENSION_MAX_LEVEL = 10`
+- `CLR_ASCENSION = (255, 220, 150)` — golden color for UI elements
+
+### Save Data
+- `ascension_level`: integer (0-10), persists permanently
 
 ---
 
@@ -1248,6 +1984,15 @@ run_stats: {                  # cumulative stats for discovery conditions
 | R | Ammo Refill | [R] AMMO |
 | T | Power Surge | [T] PWR |
 | Y | Ultimate Ability | [Y] ULT |
+| Z | Deploy Missile Battery | [Z] MISSI RDY |
+| X | Deploy Tesla Pylon | [X] TESLA RDY |
+| C | Deploy Shield Drone | [C] SHIEL RDY |
+| V | Deploy Flame Sentry | [V] FLAME RDY |
+| F5 | Deploy Strike Team (one-use per run) | [F5] STRIKE |
+| F6 | Deploy Heavy Escort (one-use per run) | [F6] ESCORT |
+| F7 | Deploy Bomber Wing (one-use per run) | [F7] BOMBER |
+| F8 | Deploy Sniper Pair (one-use per run) | [F8] SNIPER |
+| F9 | Deploy Swarm Pack (one-use per run) | [F9] SWARM |
 
 Legacy keys F1-F4 still work as secondary bindings for the 4 consumables.
 
@@ -1431,6 +2176,51 @@ A 5-page tutorial/guide accessible from the main menu (GUIDE button or H key).
 
 ---
 
+## Combat Codex
+
+An in-game knowledge base teaching weapon matchups, recommended loadouts, and boss strategies. Accessible from the main menu via the CODEX button or [X] key.
+
+### Menu Screen (CodexState in menu_states.py)
+
+Three tabs navigated with Left/Right arrows or Tab key:
+
+**MATCHUPS Tab** - Damage Type vs Armor Type resistance matrix
+- 4x4 grid showing KINETIC/ENERGY/EXPLOSIVE/ELEMENTAL vs UNARMORED/SHIELDED/ARMORED/SWARM
+- Color-coded multipliers: gray (IMMUNE), brown (<1.0x resistant), white (1.0x neutral), yellow (>1.0x effective), bright yellow (WEAK 2x)
+- Legend explaining value meanings + tip directing to COMBOS tab
+
+**COMBOS Tab** - Recommended weapon combinations (CODEX_COMBOS in settings.py)
+- 8 curated loadout recommendations with name, weapon list, and tactical description
+- Scrollable list with alternating row backgrounds
+- Examples: "Cryo Shatter" (Cryo Ray + Railgun), "Energy Storm" (Plasma Beam + Tesla Coil)
+
+**BOSSES Tab** - Boss strategies (CODEX_BOSS_STRATEGIES in settings.py)
+- 15 boss entries with wave number, armor type badge, weakness, and tactical tips
+- Color-coded armor badges matching the resistance system colors
+- Scrollable list ordered by wave appearance
+
+### Contextual Wave Tips (in-game)
+
+At each wave start, a contextual tip appears below the wave announce banner:
+
+- **Wave-type tips** (`WAVE_ARMOR_TIPS` in settings.py): Maps wave types to armor advice. Example: "reinforced" wave shows "ARMORED foes ahead -- bring EXPLOSIVE weapons"
+- **Boss armor tips** (`ARMOR_WEAKNESS_TIPS` in settings.py): On boss waves, shows the boss's weakness. Example: "SHIELDED boss -- ENERGY weapons deal 2x damage"
+- Tips render centered below the wave number banner, using the tip's defined color
+- Tips are visible for the duration of the wave announce timer
+
+### Data Constants (settings.py)
+- `CODEX_COMBOS`: 8 entries with name, weapons list, description, color
+- `CODEX_BOSS_STRATEGIES`: 15 entries with name, wave, armor, weakness, tip, chassis
+- `WAVE_ARMOR_TIPS`: 8 wave-type to tip mappings
+- `ARMOR_WEAKNESS_TIPS`: 4 armor-type to tip mappings
+
+### Navigation
+- Main menu: CODEX button (right column) or [X] key
+- Registered as "CODEX" state in main.py state dict
+- ESC returns to main menu
+
+---
+
 ## Pirate Encounters
 
 Six unique pirate characters, each with a distinct personality, weapon style, and standard enemy behavior. Defeating pirates unlocks alien technology in the shop.
@@ -1448,6 +2238,64 @@ Six unique pirate characters, each with a distinct personality, weapon style, an
 
 All pirates share: tier 5, unlock_wave 99 (not in normal spawn pool), accel 0.35, turn 3.0.
 
+### Pirate Ship Visual Designs (sprites.py)
+
+All pirate ships share a **crimson accent palette** (`_PIRATE_ACCENT = (220, 50, 60)`, highlight `(255, 100, 80)`) that marks them as hostile pirates. Each has a unique hull silhouette drawn procedurally:
+
+**Cutlass Jack** (rush)
+- Blade-like prow with reinforced ram plate at the nose, crimson edge accents along swept cutlass-shaped wings
+- Twin afterburner nacelles for speed, narrow aggressive cockpit
+- Central crimson war stripe running hull-length, battle scar details at high tiers
+- Icon signature: sharp forward-pointing ram plate, swept blade wings
+
+**Iron Mags** (strafe)
+- Wide attack wings bristling with weapon mounts, wing-mounted gun pod nacelles with visible barrels
+- Inboard engine nacelles, twin crimson command stripes flanking spine
+- Forward weapon port on nose, heavy armor plates on wing surfaces
+- Icon signature: widest wingspan of the crew, visible gun barrels extending forward from wing pods
+
+**Dead-Eye Voss** (snipe)
+- Elongated sleek hull with extended barrel forward of the cockpit, single high-power main engine
+- Asymmetric stabilizer fins (port side heavier for scope housing), crimson scope lens dot
+- Muzzle flash ring at barrel tip, narrow slit cockpit
+- Icon signature: long thin profile with protruding barrel and asymmetric scope bulge on left side
+
+**Boom Betty** (bomb)
+- Bulky round-ish hull with heavy bomb bay doors on each wing, X-shaped crimson warning stripes on bay doors
+- Glowing crimson payload core at center (pulsing explosive), twin heavy engines
+- Blunt armored nose, crimson warning stripes on hull sides
+- Icon signature: widest/bulkiest hull, visible bomb bay doors with warning markings, glowing center core
+
+**Shade Wrynn** (teleport)
+- Angular stealth-profile hull with faceted inner panels, phase generator fins extending from sides
+- Crimson phase glow slits (vertical) on each fin, central phase core with glow dot
+- Sharp stealthy nose cone, angular stealth markings as crimson accent lines
+- Icon signature: angular faceted silhouette, vertical glowing slits on side fins, phase core glow
+
+**Big Hank** (tank)
+- Massive blocky hull with triple heavy engine cluster, heavy side armor blocks with turret weapon mounts
+- Layered upper and lower armor plates, prominent forward gun port with thick weapon barrel
+- Wide crimson command stripe down center, cross armor seams, most detail ports of any pirate
+- Icon signature: largest and widest hull, visible side turret mounts, triple rear engines
+
+### Shared Pirate Visual Overlay (enemies.py)
+
+All 6 variants share an in-combat overlay rendered on top of their sprite:
+- **Crimson pulsing ring**: Radius = ship radius + 14, pulses via `sin(ticks * 0.006)` between dim and bright crimson
+- **Skull crossbones marker**: X-shaped lines in `(255, 100, 80)` drawn at ship center
+- **Health bar**: Wide bar below ship showing HP fraction, shifts from crimson `(220, 50, 60)` to orange `(255, 80, 30)` below 30% HP
+- **Name label**: Variant name in uppercase (e.g. "CUTLASS JACK") rendered in `(255, 180, 120)` above health bar
+- **Armor state indicator**: "SHIELDED" in blue `(100, 180, 255)` or "ARMORED" in gold `(200, 140, 50)` below health bar when applicable
+
+### Bounty Hunter Visual Design (enemies.py)
+
+The Bounty Hunter is a hand-drawn entity (no sprite system):
+- **Diamond shape**: 4-point polygon (radius 24), body color `(200, 50, 50)`, border in `(255, 200, 100)` gold
+- **Skull-like inner face**: Two dark circles for eyes `(40, 10, 10)` at (-5, -3) and (+5, -3), dark rectangle mouth at (0, +2)
+- **"BOUNTY HUNTER" label**: Gold `CLR_KEY_HINT (255, 200, 100)` text at FONT_TINY (15px) above ship
+- **HP bar**: 40px wide, dark red track `(30, 10, 10)`, gold fill `(255, 200, 100)`
+- **Combat**: Aggressive pursuit AI, caps at speed 3.5, fires crimson bullets `(255, 100, 80)` at speed 8 every 35 frames within 350px range
+
 ### Spawn Conditions (PIRATE_MARAUDER in settings.py)
 - Pirates appear after the 1st boss, starting wave 6 (spawn_wave: 6)
 - 18% random chance per eligible non-boss wave (spawn_chance: 0.18)
@@ -1462,11 +2310,15 @@ All pirates share: tier 5, unlock_wave 99 (not in normal spawn pool), accel 0.35
 ### Negotiation System
 When a pirate spawns, a negotiation overlay pauses gameplay with 3 choices:
 
-| Option | Cost | Effect |
-|--------|------|--------|
-| FIGHT (key 1) | None | Engage in combat. Defeat for 500cr + 2 materials + alien tech discovery progress |
-| PAY RANSOM (key 2) | 30% of credits (max 1000, min 200) | Pirate leaves peacefully. No combat, no rewards |
-| TRADE TECH (key 3) | 2 random materials | Pirate leaves + +5% crit chance this run |
+| Option | Cost | Effect | Card Color |
+|--------|------|--------|------------|
+| FIGHT (key 1) | None | Engage in combat. Defeat for 500cr + 2 materials + alien tech discovery progress | Red `(255, 80, 80)` |
+| PAY RANSOM (key 2) | 30% of credits (max 1000, min 200) | Pirate leaves peacefully. No combat, no rewards | Gold `(255, 220, 80)` |
+| TRADE TECH (key 3) | 2 random materials | Pirate leaves + +5% crit chance this run | Blue `(100, 200, 255)` |
+
+**Overlay UI**: 3 cards (350x140px each) centered horizontally, 20px gap between cards. Each card shows label, description, and detail text in its theme color. Mouse-clickable or key-selectable (1/2/3). If PAY is chosen but credits are insufficient, or TRADE is chosen with no materials, the player is forced to FIGHT.
+
+**Gameplay Pause**: While the pirate negotiation overlay is active, the game update loop returns early (same pattern as perk/curse overlays). Enemies, bullets, and hazards are frozen until the player makes a choice. This prevents deaths while reading negotiation options.
 
 ### Combat AI
 Pirates use **standard enemy behaviors** (rush, strafe, snipe, bomb, teleport, tank) — the same movement system as all other enemies. Each pirate fights according to its assigned behavior, giving each a distinct combat personality.
@@ -1479,32 +2331,27 @@ Pirates use the exact same dodge, movement, and shooting code as regular enemies
 ### Defeat Rewards
 - +500 credits
 - 2 CelestialDrop material pickups spawned at death location
-- Screen shake 15, explosion particles, "<NAME> DEFEATED +500cr" floating text
+- **Center-screen splash**: "PIRATE DEFEATED: {name}" using `obj_splash` (120 frames, red)
+- **Staggered floating texts**: "+500 CREDITS" (gold, large `_dmg:15`) at y-30, "+2 CELESTIAL MATERIALS" (purple, medium `_dmg:8`) at y+20
+- Triple explosion (3 burst spawns), screen shake 25 (increased from 15)
+- **Milestone announcements** at 1st, 3rd, 5th, 10th, 25th pirate kill (`PIRATE_KILL_MILESTONES` in settings.py): floating text "1ST PIRATE KILL!" / "PIRATE HUNTER!" etc.
 - Increments run_stats.pirate_kills for discovery conditions
 
-### Visuals (sprites.py + enemies.py draw)
-- 6 procedurally drawn sprites using `_draw_pirate_*` functions in sprites.py
-- Each variant has a unique hull design with crimson accent (`_PIRATE_ACCENT`)
-- Crimson pulsing ring (larger than elite halo)
-- Skull crossbones marker above head (X-shaped lines)
-- Always-visible wide health bar with variant name label
-- Armor state indicator (SHIELDED/ARMORED text when applicable)
-
 ### Alien Tech Items (SHOP_ALIEN_TECH in settings.py)
-Unlocked progressively by defeating pirates. Purchased in the shop ALIEN TECH tab.
+Unlocked progressively by defeating pirates. Purchased in the shop ALIEN TECH tab. Each item has a pirate-themed flavor description.
 
-| Item | Cost | Max Level | Effect | Value/Level | Unlock |
-|------|------|-----------|--------|-------------|--------|
-| Evasion Matrix | 8,000 | 2 | Passive dodge chance vs enemy bullets | 5% | 1 pirate kill |
-| Plunder Protocol | 10,000 | 2 | Bonus credits from all kills | 10% | 3 pirate kills |
-| Marauder Engine | 12,000 | 2 | Dash distance +, cooldown - | 15% | 5 pirate kills |
-| Signal Jammer | 15,000 | 2 | Enemies within 150px fire slower | 15% | 10 pirate kills |
+| Item | Cost | Max Level | Effect | Value/Level | Unlock | Icon/Theme |
+|------|------|-----------|--------|-------------|--------|------------|
+| Evasion Matrix | 8,000 | 2 | Passive dodge chance vs enemy bullets | 5% | 1 pirate kill | Stolen reflex enhancer (agility) |
+| Plunder Protocol | 10,000 | 2 | Bonus credits and material drops from all kills | 10% | 3 pirate kills | Salvage algorithms (loot multiplier) |
+| Marauder Engine | 12,000 | 2 | Dash distance +15%, dash cooldown -15% | 15% | 5 pirate kills | Overclocked pirate thruster (mobility) |
+| Signal Jammer | 15,000 | 2 | Enemies within 150px fire slower | 15% | 10 pirate kills | Pirate ECM array (area denial) |
 
 ### Alien Tech Effect Application Points
-- **Evasion Matrix**: Checked before damage_player() on enemy bullet hits. Rolls passive_dodge chance, shows "EVADE!" text on success
-- **Plunder Protocol**: Applied as credit multiplier (1 + bonus) on kill credit awards
-- **Marauder Engine**: Multiplies dash_range by (1 + bonus), reduces dash_cd by (1 - bonus)
-- **Signal Jammer**: Enemies within 150px of player receive reduced fire_rate_mult in update loop
+- **Evasion Matrix** (`passive_dodge`): Checked before `damage_player()` on enemy bullet hits. Rolls passive_dodge chance, shows "EVADE!" floating text on success
+- **Plunder Protocol** (`plunder_bonus`): Applied as credit multiplier `(1 + bonus)` on kill credit awards
+- **Marauder Engine** (`dash_enhance`): Multiplies `dash_range` by `(1 + bonus)`, reduces `dash_cd` by `(1 - bonus)`
+- **Signal Jammer** (`enemy_slow_aura`): Enemies within 150px of player receive reduced `fire_rate_mult` in update loop
 
 ### Discovery Conditions
 | Condition Key | Requirement |
@@ -1673,3 +2520,626 @@ python sprite_tester.py path/to/sheet.png        # loads specified sheet
 - Config: `sprite_assignments.json` (root directory)
 - Exported sprites: `images/sprites/enemies/*.png`, `images/sprites/bosses/*.png`
 - Default sheet: `images/blueprints/enemies/pirates.png`
+
+---
+
+## 31. Game Theory Systems
+
+Six interconnected systems that create emergent strategic depth. Game Theory concepts are woven in as mechanics but never explicitly named to the player.
+
+### 31.1 The Gambit (Risk Escalation)
+After every 3rd wave clear (wave 3+, `GAMBIT_INTERVAL = 3`), a choice overlay appears:
+- **RAISE**: Add +0.5x to current multiplier. Carries forward.
+- **BANK**: Lock current multiplier for end-of-run credit bonus. Resets to 1.0x.
+- **ALL IN**: Double current multiplier. Die next wave = lose ALL accumulated bonus.
+- HUD shows current gambit multiplier (top center). Banked value shown alongside.
+- On death: if ALL IN was active, banked resets to 1.0x. Otherwise, banked value applies.
+- Constants: `GAMBIT_RAISE_AMOUNT`, `GAMBIT_ALL_IN_MULT`, `GAMBIT_START_MULT`, `GAMBIT_MIN_WAVE`, `GAMBIT_INTERVAL`
+
+### 31.2 Boss Wagers
+Before every boss wave, a wager overlay with 4 tiers:
+| Tier | Cost | Boss Buff | Win Reward |
+|------|------|-----------|------------|
+| Pass | 0 | Normal | Normal |
+| Bold | 500cr | +25% HP | 1500cr |
+| Reckless | 1500cr | +50% HP, +15% speed | 5000cr + material |
+| Legendary | 3000cr | +100% HP, +25% speed | 12000cr + material + title |
+- Credits deducted immediately (commitment device).
+- Legendary titles saved permanently (e.g. "Sentinel Slayer").
+- **Wager Reward Scaling**: Rewards scale with wave number to keep late-game wagers meaningful.
+  - Formula: `reward * max(1.0, min(1.0 + (wave - 5) * 0.1, 10.0))`
+  - +10% per wave above wave 5, capped at 10x multiplier
+  - Example (Legendary 12,000cr base): Wave 5: 12,000 | Wave 25: 36,000 | Wave 50: 66,000 | Wave 75: 96,000
+  - Scaled payout shown in wager selection overlay
+- Constants: `BOSS_WAGERS` dict, `WAGER_WAVE_SCALE_RATE`, `WAGER_WAVE_SCALE_CAP`, `WAGER_WAVE_SCALE_BASE`
+
+### 31.3 Black Market
+Explore event with mystery crates:
+| Crate | Cost | Info Given | Distribution |
+|-------|------|-----------|-------------|
+| Rusty | 100cr | Category icon | 70% okay, 25% good, 5% great |
+| Sealed | 300cr | Rarity glow | 50% good, 35% great, 15% jackpot |
+| Void | 600cr | Nothing | 30% okay, 30% great, 25% jackpot, 15% trap |
+| Insider | 400cr | Guaranteed | 100% great (unlocks after 5 purchases) |
+- Trap: spawns 3 elite enemies. Jackpot: 500-800cr + 3 materials.
+- Pirate reputation discount: -15% at rep -3.
+- Constants: `BLACK_MARKET` dict
+
+### 31.3b Field Requisition
+Explore event offering temporary single-wave buffs for credits. Available from wave 2 (was wave 5). Guaranteed to appear on wave 4 (pre-boss prep) if not seen yet.
+
+| Item | Effect | Base Cost | Wave Scaling | Duration |
+|------|--------|-----------|-------------|----------|
+| DAMAGE AMPLIFIER | +50% weapon damage | 400cr | +35cr/wave | 1 wave |
+| EMERGENCY SHIELD | Absorb 2 hits | 500cr | +40cr/wave | 1 wave |
+| AMMO RESUPPLY | Refill all weapon ammo | 300cr | +25cr/wave | Instant |
+| THRUSTER OVERCLOCK | +30% ship speed | 300cr | +25cr/wave | 1 wave |
+| TARGETING MATRIX | +25% crit chance | 450cr | +35cr/wave | 1 wave |
+
+- Cost formula: `base_cost + wave * wave_cost_scale`
+- All buffs reset at wave start (except AMMO RESUPPLY which is instant)
+- Each item can only be purchased once per encounter
+- Explore timer freezes while shopping
+- Spawns as explore event with weight 22 (was 10)
+- Guaranteed on wave 4 if not seen, so players can prep for first boss
+- Keyboard: UP/DOWN to browse, ENTER to buy, ESC to close
+- Constants: `FIELD_REQUISITION` dict
+
+### 31.4 Nemesis System
+Adaptive elite spawning every 8 waves (from wave 12):
+- Tracks player's damage type distribution across the run.
+- Nemesis is immune to most-used type, resistant to 2nd, weak to least-used.
+- Tier 1 (wave 12-20): adapts to top 1 type. Tier 2 (21-30): top 2. Tier 3 (31+): full + 2x HP.
+- Rewards: 2x credits + guaranteed material.
+- HUD pie chart shows damage distribution when Nemesis present.
+- Constants: `NEMESIS_CONFIG` dict
+
+**Nemesis Visual Design (Capital Warship):**
+- Pre-cached 160px sprite generated once at first spawn (`NemesisEnemy._generate_sprite()`)
+- Hexagonal weapons platform design (6 armor segments, 6 weapon turrets, 6 engine points)
+- 6 gun barrels extending outward from hex vertices with glowing tips
+- Central reactor housing ring (core color drawn per-frame matching dominant resistance type)
+- Detail vents between weapon points, radial panel seam lines
+- Engine glow points at armor segment midpoints
+- Slow rotation via `bob_timer * 15` degrees, quantized to 5-degree steps for cached rotation
+- Pulsing glow ring effect on outer edge (SRCALPHA surface, quantized to 4px)
+- Hit flash uses white BLEND_RGB_ADD on rotated sprite copy
+- "NEMESIS" label and HP bar rendered on top
+
+### 31.5 Reputation Duality
+Persistent rep meter (-10 to +10):
+- **Earning rep**: Protect cargo (+1), save civilians (+1), cooperate with mercs (+1).
+- **Losing rep**: Destroy cargo (-2), betray mercs (-2), plunder (-1).
+- **Hero path** (positive): allies at boss waves, shop discount, emergency backup, GUARDIAN title.
+- **Pirate path** (negative): plunder bonus, Black Market discount, bounty hunters, hijack chance, OUTLAW title.
+- NPC spawns: cargo ships and civilian pods every 5-8 waves.
+- Bounty Hunters spawn for pirate-path players (rep -5 or worse).
+- Constants: `REPUTATION_CONFIG` dict
+- Save fields: `reputation`, `merc_reputation`
+
+### 31.6 Mercenary Encounters
+Prisoner's Dilemma during explore (every 4-6 waves from wave 6):
+- **ALLY**: Cooperate. Merc cooperates = ally next wave. Merc defects = steals pickups.
+- **AMBUSH**: Defect. If merc trusts you = instant loot. If not = hostile fight.
+- **IGNORE**: Nothing happens.
+- Merc decision based on `merc_reputation` (persists across runs):
+  - Rep 5+: always cooperates. Rep 1-4: 70%. Rep 0: 50%. Rep -3: always defects. Rep -6: brings backup.
+- Constants: `MERC_ENCOUNTER` dict
+
+### 31.7 HUD Elements
+- **Gambit badge** (top center, below wave counter): Shows current multiplier. Gold if raised, red if ALL IN, dim if default. Banked value shown adjacent.
+- **Boss Wager badge** (top center, stacked below gambit): Shows active wager tier and color during boss fights.
+- **Reputation badge** (left side, below perk badges): HERO (teal) or PIRATE (red) with value. Titles GUARDIAN/OUTLAW at extremes.
+- **Merc status badge** (left side, below reputation): "MERC ALLIED" (teal) or "MERC STEALING" (red) during active merc cooperation/betrayal.
+- **Damage type pie chart** (right side, below curse badge): 4-segment chart showing KINETIC/ENERGY/EXPLOSIVE/ELEMENTAL distribution. Only visible when Nemesis enemies are present.
+- Entity labels: NEMESIS, BOUNTY HUNTER, MERC ALLY/HOSTILE MERC/MERCENARY rendered at FONT_TINY (15px) for combat readability.
+
+### 31.8 Color Constants (settings.py)
+All Game Theory colors are defined as named semantic constants:
+`CLR_GAMBIT_GOLD`, `CLR_GAMBIT_BANK`, `CLR_GAMBIT_ALLIN`, `CLR_WAGER_TITLE`, `CLR_BM_PURPLE`, `CLR_HERO`, `CLR_PIRATE`, `CLR_MERC_ALLY`, `CLR_MERC_HOSTILE`, `CLR_MERC_NEUTRAL`, `CLR_DMG_KINETIC`, `CLR_DMG_ENERGY`, `CLR_DMG_EXPLOSIVE`, `CLR_DMG_ELEMENTAL`, `CLR_KEY_HINT`, `CLR_GT_CARD_BG`, `CLR_GT_CARD_DIM`, `CLR_GT_BADGE_BG`.
+
+### Save Data Fields
+- `merc_reputation`: Mercenary trust level (int, persists across runs)
+- `reputation`: Hero/Pirate alignment (-10 to +10, persists across runs)
+- `black_market_purchases`: Total purchases for trust unlock (int)
+- `wager_titles`: List of boss wager legendary titles earned
+- `gambit_lifetime_banked`: Total multiplier banked across all runs (float)
+
+---
+
+## Enemy Seeking Missiles
+
+Homing projectiles fired by heavy tier 3-5 enemies. Forces strategic targeting — players must prioritize missile-launching enemies first rather than circling and killing everything.
+
+### Missile Mechanics
+
+- Missiles are enemy bullets with a `"homing"` key (lerp factor toward player direction each frame)
+- **Homing rate:** `MISSILE_HOMING_RATE` (0.08) — dodgeable with perpendicular movement but dangerous if ignored
+- **Speed:** `MISSILE_SPEED` (4.0) — slightly faster than most enemy bullets
+- **Lifetime:** `MISSILE_LIFE` (180 frames = 3 seconds) — limited range prevents infinite tracking
+- **Can be shot down:** Player bullets collide with missiles (`"_missile": True` flag). Destroying a missile shows "MISSILE DOWN!" floating text + small explosion particles
+- **Visual:** Triangle polygon pointing in travel direction + smoke trail line behind, using `MISSILE_COLOR` (255, 80, 40) and `MISSILE_TRAIL_COLOR` (180, 60, 30)
+
+### Missile-Launching Enemies
+
+Each missile-launching enemy has independent missile timers that fire alongside their normal weapons:
+
+| Enemy | Tier | Missiles Per Salvo | Cooldown (frames) | Speed | Why This Enemy |
+|-------|------|-------------------|-------------------|-------|----------------|
+| nexus | 4 | 1 | 150 | 3.5 | Support ship, missiles alongside shield buffing |
+| demolisher | 4 | 1 | 180 | 3.0 | Fires missiles while closing for detonation |
+| annihilator | 5 | 2 | 120 | 4.0 | Heavy assault, missiles + spread fire |
+| dreadnought | 5 | 3 | 100 | 3.5 | Mini-boss, devastating missile salvos |
+| harbinger | 5 | 2 | 140 | 3.5 | Support tank, missiles + ally buffing |
+
+- Multi-missile salvos use spread angles (evenly distributed around center)
+- Missile configuration stored in `ENEMY_MISSILE_TYPES` dict (settings.py)
+- Enemy state: `_missile_timer` (increments each frame), `_missile_cfg` (config from ENEMY_MISSILE_TYPES or None)
+
+### Implementation
+
+- **settings.py:** `MISSILE_*` constants and `ENEMY_MISSILE_TYPES` dict
+- **enemies.py:** `_missile_timer` and `_missile_cfg` initialized in `__init__`. Missile firing block in `update()` after behavior-specific shooting
+- **playing_state.py:** Homing logic lerps `eb["dir"]` toward player each frame. Shoot-down collision between player bullets and `_missile` enemy bullets. Triangle + trail rendering in enemy bullet draw loop
+
+---
+
+## Enemy Laser Beams
+
+Charged beam attacks with visible telegraph. Forces movement — standing still gets the player hit. The charge telegraph lets skilled players dodge by moving perpendicular to the beam direction.
+
+### Laser Mechanics
+
+- **NOT a bullet** — laser state lives on the Enemy instance as charge/fire state machine
+- **Charge phase** (`LASER_CHARGE_FRAMES` = 60 frames): Pulsing red telegraph line from enemy toward player. The line tracks the player during charge, growing in intensity with progress dots along its length
+- **Fire phase** (`LASER_FIRE_FRAMES` = 6 frames): Instant beam that deals damage. Direction **locks** at the moment of firing (rewarding movement to dodge)
+- **Damage:** 1 HP on first hit frame only (respects i-frames and evasion mechanics via `damage_player()`)
+- **Cooldown:** 150-200 frames depending on enemy type, ensuring periodic threat without spam
+- **Hit detection:** Line-to-circle intersection between beam endpoint and player position
+
+### Laser Visual Rendering
+
+- **Charge phase:** Thin pulsing `LASER_TELEGRAPH_COLOR` (255, 80, 80) line from enemy to player. Pulse uses `sin(ticks)` for alpha oscillation. Progress dots along the line show charge advancement
+- **Fire phase:** 3-layer beam matching the player laser beam style:
+  1. Dim outer glow (beam color at reduced alpha, `LASER_BEAM_WIDTH` * 3)
+  2. Color core (enemy-specific color, `LASER_BEAM_WIDTH`)
+  3. White center highlight (1px width)
+
+### Laser-Equipped Enemies
+
+| Enemy | Tier | Behavior | Cooldown | Range | Beam Color | Why This Enemy |
+|-------|------|----------|----------|-------|------------|----------------|
+| sniper | 2 | snipe | 200 | 450 | Green (100, 255, 80) | Precision sniper, laser fits perfectly |
+| artillery | 3 | snipe | 150 | 500 | Amber (255, 180, 80) | Heavy fire support |
+| stalker | 4 | snipe | 180 | 420 | Dark red (140, 60, 60) | Cloaked sniper |
+| judicator | 5 | snipe | 160 | 480 | Gold (255, 200, 80) | Ultimate sniper |
+
+- Laser configuration stored in `ENEMY_LASER_TYPES` dict (settings.py)
+- All laser enemies use the snipe behavior — lasers complement their long-range playstyle
+
+### Implementation
+
+- **settings.py:** `LASER_*` constants and `ENEMY_LASER_TYPES` dict
+- **enemies.py:** Laser state fields (`_laser_cfg`, `_laser_cooldown`, `_laser_charge`, `_laser_firing`, `_laser_target`, `_laser_target_preview`, `_laser_active`) initialized in `__init__`. Charge/fire state machine in `update()` for snipe-behavior enemies with laser config
+- **playing_state.py:** Laser damage check (line-to-circle intersection with player) runs after enemy updates. Laser rendering (charge telegraph + active beam) draws after enemy bullets
+
+---
+
+## Enemy Weapon Descriptions
+
+Every enemy type in `ENEMY_TYPES` (settings.py) now includes a `"weapon_desc"` field describing the enemy's primary weapon and tactical role. This helps players understand what each ship does at a glance.
+
+### Display
+
+- Weapon descriptions are available wherever `ENEMY_TYPES[type]` data is shown (Combat Codex, enemy detail panels)
+- Each description is 1 sentence covering the weapon type and its combat role
+
+### Description Categories
+
+| Weapon Pattern | Example Description | Enemy Types |
+|---------------|--------------------|----|
+| Ramming / collision | "Ramming attack. Collision damage on contact." | scout, seeker, berserker_e, ravager, blitz |
+| Light blaster | "Light blaster. Single shots during strafing runs." | drone, striker, interceptor |
+| Spread shots | "Triple cannon. Fires 3-way spread shots." | juggernaut, goliath, brute |
+| Heavy spread | "Quad spread. Fires 4-way heavy shots." | colossus, dreadnought |
+| Sniper shots | "Sniper rifle. Precise long-range shots." | sniper, marksman |
+| Precision laser | "Precision laser. Charged beam attack at extreme range." | sniper (with laser), stalker, judicator |
+| Seeking missiles | "Missile pod. Fires seeking missiles that track the player." | nexus, demolisher |
+| Missile barrage | "Missile barrage. Fires salvos of 3 seeking missiles plus quad spread." | dreadnought |
+| Orbit fire | "Plasma turret. Fires while orbiting at fixed range." | guardian, sentinel_e, warden |
+| Teleport attack | "Phase bolts. Fires after teleporting to new position." | warper, shifter, phantom |
+| Swarm melee | "Swarmer claws. Collision damage in coordinated packs." | swarmling, locust, scarab |
+| Suicide bomber | "None. Explodes on death dealing area damage." | bomber, demolisher |
+| Support | "Shield emitter. Buffs nearby allies with shields." | nexus, harbinger |
+| Spawn | "Spawner. Releases smaller enemies from carrier bays." | hive_queen, hive_carrier, infestor |
+
+### Data Location
+
+- **settings.py:** `"weapon_desc"` field in each entry of the `ENEMY_TYPES` dict (all 52 types)
+- Descriptions are static text, not computed — they describe the enemy's designed role regardless of wave modifiers or escalation behaviors
+
+## Popup Frequency Management
+
+To prevent popup fatigue, overlay frequency is tuned and capped:
+
+| Popup | Interval | First Wave | Notes |
+|-------|----------|------------|-------|
+| Gambit | Every 3 waves | Wave 3 | `GAMBIT_INTERVAL = 3` |
+| Dimensional Rift | Every 5 waves | Wave 3 | `RIFT_INTERVAL = 5`, skips boss waves |
+| Run Perk | Every 3 waves | Wave 3 | Only even waves, requires 3+ available perks |
+| Wave Curse | Every 4 waves | Wave 8 | Skips boss waves |
+| Boss Wager | Every boss wave | Wave 5 | Always shows on boss waves |
+| Pirate | Guaranteed every 10 waves | Wave 6 | 18% random chance, `guaranteed_interval = 10` |
+| Merc Encounter | Every 6-8 waves | Wave 6 | `spawn_interval_min = 6`, `spawn_interval_max = 8` |
+
+**Hard cap:** Maximum 2 popups per wave transition (`_popups_this_wave` counter). Priority order: Wager > Gambit > Rift > Perk > Curse > Merc.
+
+## Enemy AI System
+
+Enemy intelligence is built from 4 practical systems: Adaptive difficulty (ML), lead targeting (math), coordinated volleys (scripted), and adaptive spawn composition (rule-based). NEAT and PPO were removed — they added complexity without proportional gameplay impact.
+
+---
+
+### Architecture Overview
+
+```
+PlayingState (per frame)
+  |
+  +-- ai_system.update(player_pos)           <-- feeds player data to tracker
+  |     +-- Adaptive: samples performance, updates MLP weights
+  |
+  +-- _attack_coordinator.update(count)      <-- ticks volley timer
+  |
+  +-- for each enemy:
+  |     enemy.update(..., player_vel, coordinator)
+  |       |
+  |       +-- Lead targeting: lead_aim(enemy_pos, player_pos, player_vel, bullet_speed, lead_factor)
+  |       |     +-- Predicts player position based on velocity and time-to-hit
+  |       |     +-- lead_factor scales by tier: T1=0, T2=0.3, T3=0.6, T4=0.8, T5=1.0
+  |       |
+  |       +-- Volley check: coordinator.is_volley triggers early firing
+  |       |     +-- Enemies fire when timer >= fire_rate * 0.7 during volley window
+  |       |
+  |       +-- Director aim scaling from Adaptive learner
+  |
+  +-- Adaptive spawn: counter-weight overlay on enemy type selection
+        +-- Boosts enemies resistant to player's dominant weapon type
+```
+
+---
+
+---
+
+### 1. Adaptive Difficulty (AdaptiveLearner)
+
+**Goal:** Automatically tune game difficulty parameters to keep the player in a "flow state."
+
+**Architecture:** 2-layer MLP (8 inputs -> 12 hidden tanh -> 4 sigmoid outputs) trained online using numerical gradient descent. Pure numpy implementation. Code in `enemy_ai.py`.
+
+**Output multipliers:**
+
+| Output | Range | Applied to |
+|--------|-------|-----------|
+| spawn_mult | 0.7 - 1.5 | Enemy spawn interval timer |
+| hp_mult | 0.8 - 1.3 | Enemy HP at spawn |
+| aim_scale | 0.5 - 1.5 | Director aim effectiveness (scales lead targeting accuracy) |
+| pickup_mult | 0.6 - 1.4 | Pickup drop rate |
+
+**Mood system:** MERCIFUL / LENIENT / BALANCED / AGGRESSIVE / RUTHLESS (derived from multiplier pressure).
+
+**Persistence:** Saves MLP weights to `save_data["ai_learned_data"]` at wave boundaries and game end.
+
+---
+
+### 2. Lead Targeting (enemies.py)
+
+**Goal:** Higher-tier enemies predict where the player will be and aim ahead.
+
+**Formula (`lead_aim` function):**
+```
+time_to_hit = distance / bullet_speed
+predicted_pos = player_pos + player_vel * time_to_hit * lead_factor
+aim_dir = normalize(predicted_pos - enemy_pos)
+```
+
+**Lead factor by tier:**
+
+| Tier | Lead Factor | Effect |
+|------|------------|--------|
+| 1 | 0.0 | Aim directly at player (no prediction) |
+| 2 | 0.3 | Slight leading |
+| 3 | 0.6 | Moderate leading |
+| 4 | 0.8 | Strong leading |
+| 5 | 1.0 | Perfect prediction |
+
+**Boss lead factor:** 0.5 (moderate, since bosses already have spread patterns).
+
+Applied to all shooting behaviors: strafe, snipe, orbit, teleport, tank, missiles.
+
+---
+
+### 3. Coordinated Attacks (AttackCoordinator)
+
+**Goal:** Nearby enemies synchronize shots into volleys, creating harder-to-dodge attack patterns.
+
+**Mechanism (`AttackCoordinator` class in enemies.py):**
+- Ticks a timer every frame
+- Every `VOLLEY_INTERVAL` (90 frames / 1.5 sec), opens a `VOLLEY_WINDOW` (15 frames)
+- Only activates when `VOLLEY_MIN_ENEMIES` (3) shooting enemies are alive
+- During volley window, enemies whose shoot timer >= `fire_rate * VOLLEY_READY_THRESHOLD` (0.7) fire early
+- Applies to strafe, snipe, orbit, and tank behaviors
+
+**Effect:** Instead of enemies firing at random intervals, they occasionally fire together in synchronized bursts. This forces the player to dodge coordinated patterns rather than individual shots.
+
+---
+
+### 4. Adaptive Spawn Composition (playing_state.py)
+
+**Goal:** Game analyzes the player's weapon loadout and spawns enemies that counter the dominant damage type.
+
+**Loadout analysis (at game start):**
+1. Count weapon damage types in `gameplay_loadout`
+2. Identify `dominant_type` (most weapons of same type)
+3. Look up `COUNTER_ARMOR_MAP` for the armor type that resists it
+
+**Counter mapping:**
+
+| Player Dominant | Counter Armor | Resistance |
+|----------------|---------------|------------|
+| KINETIC | SHIELDED | 0.25x damage |
+| ENERGY | ARMORED | 0.25x damage |
+| EXPLOSIVE | SHIELDED | 0.25x damage |
+| ELEMENTAL | SWARM | 0.5x damage |
+
+**Scaling with wave progression:**
+
+| Wave Range | Weight Multiplier |
+|-----------|------------------|
+| 1-5 | 1.0x (no adaptation) |
+| 6-14 | 1.5x boost to counter enemies |
+| 15-24 | 2.0x boost |
+| 25+ | 3.0x boost |
+
+The multiplier is applied as a weight boost when selecting enemy types for spawning, making resistant enemies more likely but not guaranteed.
+
+---
+
+### AI Director (Backward-Compatible Wrapper)
+
+The `AIDirector` class delegates to `AdaptiveLearner`. Provides multipliers for spawn rate, HP, aim, and pickups.
+
+**Boss-fight awareness:** When `boss_active = True`, reduces aim multiplier by 0.5.
+
+**AI Toggle:** Press [A] during gameplay to disable/enable the AI system.
+
+---
+
+### Constants (settings.py)
+
+| Constant | Value | Purpose |
+|----------|-------|---------|
+| LEAD_FACTOR_BY_TIER | {1: 0.0, 2: 0.3, 3: 0.6, 4: 0.8, 5: 1.0} | Lead targeting accuracy per enemy tier |
+| BOSS_LEAD_FACTOR | 0.5 | Boss lead targeting accuracy |
+| VOLLEY_INTERVAL | 90 | Frames between coordinated volleys |
+| VOLLEY_WINDOW | 15 | Frames during which volley is active |
+| VOLLEY_MIN_ENEMIES | 3 | Minimum shooting enemies to trigger volley |
+| VOLLEY_READY_THRESHOLD | 0.7 | Early fire threshold during volley |
+| COUNTER_ARMOR_MAP | {KINETIC: SHIELDED, ENERGY: ARMORED, ...} | Loadout counter mapping |
+| COUNTER_WEIGHT_SCALE | [(5, 1.0), (14, 1.5), (24, 2.0), (999, 3.0)] | Spawn counter scaling |
+| AI_ADAPT_* | various | Adaptive learner parameters (unchanged) |
+
+---
+
+### Integration Points
+
+- **enemy_ai.py:** AdaptiveLearner, PlayerTracker, EnemyAISystem (Adaptive only), AIDirector
+- **enemies.py:** `lead_aim()` function, `AttackCoordinator` class, `Enemy.update()` uses lead targeting + volley system, `Boss.update()` uses lead targeting
+- **playing_state.py:** Creates `AttackCoordinator` in `enter()`, analyzes loadout for counter-spawning, passes `player_vel` and `coordinator` to enemy updates, applies counter-weights to spawn selection
+- **settings.py:** Lead targeting, volley, and spawn counter constants
+- **Dependencies:** `numpy` (for Adaptive MLP)
+
+---
+
+### Performance Budget
+
+| Operation | Frequency | Budget |
+|-----------|-----------|--------|
+| PlayerTracker.update | Every frame | < 0.1ms |
+| AdaptiveLearner.record | Every 60 frames | < 0.1ms |
+| AdaptiveLearner.update | Every 300 frames | < 5ms |
+| NEAT.get_tactical_params | Per enemy per frame | < 0.3ms |
+| NEAT.end_wave (evolve) | Per wave end | < 50ms |
+| PPO.select_action | Per enemy shot | < 0.3ms |
+| PPO.update (128 steps) | Every ~10 sec | < 15ms |
+
+---
+
+### Design Notes
+
+**Why 3 layers instead of 1:** Each layer operates at a different abstraction level and timescale. AdaptiveLearner adjusts difficulty every 5 seconds. NEAT evolves squad tactics every wave (30-60 seconds). PPO learns aim per-shot. A single algorithm can't efficiently span all three timescales.
+
+**Why NEAT for tactics:** Neuroevolution discovers novel network topologies without gradient computation. This means enemy squads can develop genuinely different strategies (aggressive rushers vs cautious flankers) through evolution rather than parameter tuning.
+
+**Why PPO for aim:** PPO is the state-of-the-art on-policy algorithm for discrete action spaces. Its clipped surrogate objective prevents catastrophic policy updates, and GAE provides low-variance advantage estimates. This is a massive upgrade from the old single-layer REINFORCE.
+
+**Why bosses are excluded:** Boss fights are hand-designed set-piece encounters. AI aim adjustment would undermine the designed difficulty curve.
+
+**Why numerical gradient for AdaptiveLearner:** The flow reward depends on aggregate player performance over 300 frames. Analytical gradients through the gameplay loop are not possible, so finite differences provide a simple, effective alternative. Perturbing only 20 random weights per step keeps it fast.
+
+**AI Toggle:** Press [A] during gameplay to disable/enable the entire AI system. When disabled: all layers stop, multipliers revert to 1.0, HUD panels hidden. Toggling back on resumes from previous state.
+
+## Super Hull System
+
+### Overview
+
+Super Hulls are premium chassis upgrades for 5 specific ships: Titan, Juggernaut, Drone Commander, Harbinger, and Wraith. Each transforms into an S-tier variant with a unique superpower activated via [Q] key.
+
+Unlike standard chassis that unlock by defeating bosses, Super Hulls require deep multi-step investment:
+1. Research a 4-item chain (T1 -> T2 -> T3 -> T4 Protocols)
+2. Complete the chassis Mastery (T5 research item)
+3. Meet a gameplay achievement (wave goal, kill count, etc.)
+4. Forge the Super Hull Core (consumes celestial materials)
+
+### The 5 Super Hulls
+
+| Base Chassis | Super Hull Title | Superpower | Cooldown | Duration |
+|---|---|---|---|---|
+| Titan | SIEGE TITAN | Gravity Well Generator | 45s | 6s |
+| Juggernaut | WAR JUGGERNAUT | Kinetic Overdrive | 50s | 8s |
+| Drone Commander | SWARM ADMIRAL | Drone Singularity | 30s | 30s (regen) |
+| Harbinger | INFERNAL HARBINGER | Solar Flare Nova | 60s | 10s |
+| Wraith | VOID WRAITH | Dimensional Rift | 40s | 5s |
+
+### Superpower Details
+
+**SIEGE TITAN - Gravity Well Generator [Q]**
+- Deploy a stationary gravity well at player position
+- Pulls enemies, bullets, and pickups into a kill zone for 6 seconds
+- Enemies inside take 1 dps
+- 120px pull radius, bosses pulled at 30% strength
+- Visual: Pulsing concentric circles at well position
+
+**WAR JUGGERNAUT - Kinetic Overdrive [Q]**
+- Speed doubles for 8 seconds
+- Destructive shockwaves pulse every 6 frames in 60px radius
+- Shockwaves deal 3 damage to all entities in range
+- Visual: Expanding ring around player, trail particles
+
+**SWARM ADMIRAL - Drone Singularity [Q]**
+- Sacrifices ALL current drones in synchronized explosion
+- Each drone detonates for 15 damage in 80px radius
+- Enters 30s drone regeneration phase with +50% personal fire rate
+- Visual: Explosion effects at each drone position
+
+**INFERNAL HARBINGER - Solar Flare Nova [Q]**
+- Ignites ALL enemies on screen for 10 seconds
+- Base ignite: 2 dps. Already-burning enemies: 4 dps
+- Fire spreads to nearby enemies within 50px on contact
+- Visual: Burning circle indicator on each ignited enemy
+
+**VOID WRAITH - Dimensional Rift [Q]**
+- Shadow clone appears at mirrored position (opposite side of screen)
+- Clone fires your second equipped weapon (auto-targeting nearest enemy)
+- Both player and clone deal full damage simultaneously
+- Clone cannot take damage. Duration: 5 seconds
+- Visual: Clone marker, connecting line between player and clone
+
+### Research Chains
+
+Each Super Hull requires researching a 4-item deep chain plus the chassis Mastery:
+
+**SIEGE TITAN (DEFENSE tag):**
+1. Hull Reinforcement Fundamentals (200 scrap, 2 cores) -> +5% hull integrity
+2. Gravitonic Field Theory (500 scrap, 4 cores) -> +3% damage reduction
+3. Mass Singularity Engine (1200 scrap, 6 cores, 3 Neutronium) -> Pickup pull +30%
+4. Titan Protocols (3000 scrap, 8 cores, 5 Neutronium, 3 Cryo Core) -> Requires Titan Mastery
+
+**WAR JUGGERNAUT (COMBAT tag):**
+1. Impact Dynamics (200 scrap, 2 cores) -> +10% collision damage
+2. Kinetic Amplification Matrix (500 scrap, 4 cores) -> Ram damage +15%
+3. Shockwave Resonator (1200 scrap, 6 cores, 3 Solar Ember) -> Ram kills create shockwave
+4. Juggernaut Protocols (3000 scrap, 8 cores, 4 Solar Ember, 4 Cryo Core) -> Requires Juggernaut Mastery
+
+**SWARM ADMIRAL (DRONE tag):**
+1. Drone Firmware Alpha (200 scrap, 2 cores) -> Drone fire rate +10%
+2. Neural Swarm Link (500 scrap, 4 cores) -> Drones share target priority
+3. Hive Detonation Protocol (1200 scrap, 6 cores, 3 Plasma Shard) -> Drones explode on death (5 dmg)
+4. Swarm Protocols (3000 scrap, 8 cores, 4 Plasma Shard, 3 Void Dust) -> Requires Commander Mastery
+
+**INFERNAL HARBINGER (COMBAT tag):**
+1. Thermal Containment Basics (200 scrap, 2 cores) -> Burn aura damage +10%
+2. Plasma Ignition System (500 scrap, 4 cores) -> Burn duration +20%
+3. Inferno Catalyst (1200 scrap, 6 cores, 3 Solar Ember) -> Burn spreads to nearby enemies
+4. Harbinger Protocols (3000 scrap, 8 cores, 5 Solar Ember, 3 Plasma Shard) -> Requires Harbinger Mastery
+
+**VOID WRAITH (MOBILITY tag):**
+1. Phase Frequency Analysis (200 scrap, 2 cores) -> Phase Shift duration +0.5s
+2. Dimensional Echo Theory (500 scrap, 4 cores) -> Dash leaves damaging afterimage (2 dmg)
+3. Void Projection Engine (1200 scrap, 6 cores, 4 Void Dust) -> Phase Shift fires burst on exit
+4. Wraith Protocols (3000 scrap, 8 cores, 6 Void Dust, 2 Cryo Core) -> Requires Wraith Mastery
+
+### Forge Costs
+
+After completing all research + mastery + achievement, forge the Core in the Garage:
+
+| Super Hull | Forge Materials | Achievement |
+|---|---|---|
+| Siege Titan | 8 Neutronium, 5 Cryo Core | Reach Wave 25 |
+| War Juggernaut | 6 Cryo Core, 6 Solar Ember | Ram-kill 50 enemies |
+| Swarm Admiral | 6 Plasma Shard, 4 Void Dust | Wave 20 with Drone Commander |
+| Infernal Harbinger | 8 Solar Ember, 4 Plasma Shard | 100 burn kills |
+| Void Wraith | 10 Void Dust, 3 Cryo Core | Wave 20 with Wraith |
+
+### Total Investment Per Super Hull
+
+| Step | Scrap | Cores | Materials |
+|---|---|---|---|
+| T1 | 200 | 2 | -- |
+| T2 | 500 | 4 | -- |
+| T3 | 1,200 | 6 | 3-4 mats |
+| T4 Protocols | 3,000 | 8 | 4-6 mats |
+| Forge Core | -- | -- | 6-10 mats |
+| **TOTAL** | **4,900** | **20** | **~20 mats** |
+
+### Garage UI
+
+- Super hull chassis show a gold "SUPER HULL" badge in the list (forged), "FORGE READY" (researched but not forged), or "SUPER" (locked)
+- Detail panel shows: super hull title, superpower name and description, research chain progress checklist, mastery requirement, achievement progress, and forge cost
+- [F] key forges the Super Hull when all requirements are met (consumes materials)
+
+### HUD
+
+- Superpower bar appears below Threat bar on the left HUD panel
+- Shows "READY" (green) when available, cooldown timer when recharging, "ACTIVE" when in use
+- Duration/cooldown tracked per-frame as `_sp_active_timer` and `_sp_cooldown`
+
+### Save Data
+
+- `super_hull_forged`: list of chassis names that have been forged
+- `ram_kills`: total ram kills (Juggernaut achievement)
+- `burn_kills`: total burn kills (Harbinger achievement)
+- `chassis_best_wave_<name>`: per-chassis best wave reached
+
+### Data Location
+
+- `settings.py`: SUPER_HULLS dict, SUPER_HULL_RESEARCH dict, SUPER_HULL_CHASSIS list, color constants
+- `research_lab.py`: 20 research items (4 per hull chain)
+- `research_effects.py`: Effect mappings for all 20 items
+- `menu_states.py`: GarageState super hull UI, forge handling
+- `playing_state.py`: Superpower activation, update, HUD, visual rendering
+
+---
+
+## Guided Laser Array
+
+### Overview
+
+A workshop-craftable combat device available to ALL ships. Fires auto-targeting guided laser beams at the nearest enemy.
+
+### Research Prerequisite (ENERGY tag)
+
+1. Beam Focus Optics (180 scrap, 2 cores) -> +5% energy weapon accuracy
+2. Target Lock Algorithms (400 scrap, 3 cores) -> +8% damage to tracked targets
+3. Guided Beam Prototype (900 scrap, 5 cores, 2 Plasma Shard) -> Unlocks recipe in Workshop
+
+### Workshop Recipe
+
+- Materials: 5 Plasma Shard, 4 Void Dust, 2 Solar Ember
+- Type: device_combat
+- Requires: "Guided Beam Prototype" researched
+
+### Mechanics
+
+- Fires every 30 frames (0.5 seconds)
+- Auto-targets nearest enemy within 300px range
+- Deals 1.5 damage per hit (2.25 with Reinforced perk)
+- Does NOT consume ammo
+- Visual: Curved cyan/blue beam from player to target using 2-segment bezier approximation
+- Stacks with normal weapon fire as bonus damage source
+
+### Data Location
+
+- `settings.py`: WORKSHOP_RECIPES entry with `prereq_research` field
+- `research_lab.py`: 3 research items in ENERGY tag
+- `research_effects.py`: Effect mappings for 3 items
+- `playing_state.py`: `_guided_laser_timer`, targeting logic, beam rendering
